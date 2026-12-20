@@ -156,7 +156,8 @@ mod tests {
         assert_eq!(import(&mut v, csv), Some(2));
         assert_eq!((v[0].host.as_str(), v[0].user.as_str()), ("a.fr", "me"));
         assert_eq!(v[0].password().as_deref(), Some("p,\"1\""));
-        assert!(!v[0].secret.contains("702c"));
+        // The whole password in hex. Its first letters alone can come up by chance in the encrypted text.
+        assert!(!v[0].secret.contains("702c223122"));
         assert_eq!(import(&mut v, csv), Some(0));
         assert_eq!(import(&mut v, "a,b\n1,2"), None);
     }
