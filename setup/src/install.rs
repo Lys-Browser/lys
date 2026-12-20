@@ -359,7 +359,19 @@ fn remove_from_windows(place: &Place) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
+    use std::{ffi::OsString, os::windows::ffi::OsStringExt};
+    use windows::Win32::{
+        Storage::FileSystem::GetLongPathNameW,
+        System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx},
+    };
+
+    /// The full name of a folder. Shortcuts keep it even when they are given a short one, such as RUNNER~1.
+    fn long(path: &Path) -> PathBuf {
+        let mut name = [0u16; 1024];
+        let size = unsafe { GetLongPathNameW(&HSTRING::from(path.as_os_str()), Some(&mut name)) } as usize;
+        assert!(size > 0 && size < name.len(), "{}", path.display());
+        OsString::from_wide(&name[..size]).into()
+    }
 
     /// Nothing here touches the menus or the registry of the user.
     #[test]
@@ -367,6 +379,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("lys-setup-place-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
+        let root = long(&root);
         let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
         let place = Place::for_tests(&root).unwrap();
         fs::create_dir_all(&place.dir).unwrap();
