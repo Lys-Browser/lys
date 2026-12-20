@@ -1,6 +1,12 @@
 //! App pages (lists, settings, legal texts) and the messages they exchange with the app.
 use super::*;
-use crate::{import, shortcuts::Conflict, translate};
+use crate::{
+    import,
+    shortcuts::Conflict,
+    translate,
+    updates::{self, Found},
+};
+use serde_json::json;
 
 impl App {
     pub(super) fn page_html(&self, html: &str, url: &str) -> String {
@@ -443,13 +449,32 @@ impl App {
             "defaults": Settings::default(), "defaultSpace": default_space(self.current_space),
             "buttons": buttons, "shortcuts": self.shortcut_list(),
             "defaultFolder": window::downloads_folder(),
-            "folder": self.download_folder(), "version": env!("CARGO_PKG_VERSION"), "logo": logo,
+            "folder": self.download_folder(), "version": env!("CARGO_PKG_VERSION"), "logo": logo, "update": self.update_state(None),
             "dictionaries": engine::dictionaries(), "translations": translations(), "homeSites": self.home_sites(),
             "engine": self.data.env.as_ref().map(engine::engine_version).unwrap_or_default(),
             "strings": i18n::all(), "languages": i18n::available(), "settings": self.data.settings, "space": self.data.spaces[self.current_space],
             "searchEngines": self.data.settings.engines.iter().map(|x| &x.name).filter(|n| SEARCH_ENGINES[..6].iter().any(|m| m.0 == **n)).collect::<Vec<_>>(), "icons": SPACE_ICONS, "dark": self.dark(),
         });
         fill(html, &j)
+    }
+    /// What the settings say about new versions, with the answer of a check if there was one.
+    fn update_state(&self, found: Option<&Result<Found, ()>>) -> serde_json::Value {
+        let state = match (found, &self.data.update) {
+            _ if !updates::installed() => "not_installed",
+            (_, Some(v)) => return json!({ "state": "ready", "version": v }),
+            (Some(Err(_)), _) => "failed",
+            (Some(Ok(_)), _) => "latest",
+            (None, None) => "",
+        };
+        json!({ "state": state })
+    }
+    /// Tells the settings page that asked, or every settings page when a new version arrives.
+    pub fn update_found(&mut self, id: Option<u64>, found: &Result<Found, ()>) {
+        self.bars_changed();
+        let pages: Vec<u64> = self.tabs.iter().filter(|o| o.url == SETTINGS_URL).map(|o| o.id).collect();
+        for page in pages.into_iter().filter(|p| id.is_none_or(|id| id == *p) || self.data.update.is_some()) {
+            self.send(page, "update", self.update_state(Some(found)));
+        }
     }
     /// What helps to understand a problem. The user sees all of it before it goes anywhere.
     fn report(&self) -> String {
@@ -547,6 +572,12 @@ impl App {
             }
             "passwords" => self.data.settings.passwords = v.as_bool().unwrap_or(true),
             "update_extensions" => self.data.settings.update_extensions = v.as_bool().unwrap_or(true),
+            "updates" => self.data.settings.updates = v.as_bool().unwrap_or(true),
+            "check_update" => {
+                self.send(id, "update", json!({ "state": "checking" }));
+                return post(Event::CheckUpdate(id));
+            }
+            "update_now" => return post(Event::Update),
             "autofill" => {
                 self.data.settings.autofill = v.as_bool().unwrap_or(true);
                 self.apply_autofill();

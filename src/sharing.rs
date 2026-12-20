@@ -1,23 +1,20 @@
 //! Ways out of the browser: the share window of Windows, QR codes and sites opened as apps.
 use crate::store::{self, SiteApp};
-use std::{
-    cell::RefCell,
-    path::{Path, PathBuf},
-};
+use std::{cell::RefCell, path::PathBuf};
 use windows::{
     ApplicationModel::DataTransfer::{DataRequestedEventArgs, DataTransferManager},
     Foundation::{TypedEventHandler, Uri},
     Win32::{
         Foundation::HWND,
         Storage::EnhancedStorage::PKEY_AppUserModel_ID,
-        System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile, StructuredStorage::PROPVARIANT},
+        System::Com::StructuredStorage::PROPVARIANT,
         UI::Shell::{
-            FOLDERID_Programs, IDataTransferManagerInterop, IShellLinkW, KF_FLAG_DEFAULT,
+            FOLDERID_Programs, IDataTransferManagerInterop, KF_FLAG_DEFAULT,
             PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow},
-            SHGetKnownFolderPath, ShellLink,
+            SHGetKnownFolderPath,
         },
     },
-    core::{HSTRING, Interface, Result, factory},
+    core::{HSTRING, Result, factory},
 };
 
 /// Dark squares of a QR code, row by row, with the number of squares on a side.
@@ -96,21 +93,8 @@ pub fn install_site(url: &str, name: &str, icon: &[u8]) -> Result<SiteApp> {
         arguments = format!("--profile \"{}\" {arguments}", store::profile_dir().display());
     }
     let icon = if picture.is_some() { app_icon(url) } else { exe.clone() };
-    write_link(&file, &exe, &arguments, &icon, &identity(url))?;
+    crate::place::write_link(&file, &exe, &arguments, &icon, &identity(url))?;
     Ok(SiteApp { url: url.into(), name, file: file.to_string_lossy().into() })
-}
-/// Writes a shortcut whose windows Windows groups under the name `id`.
-pub fn write_link(file: &Path, exe: &Path, arguments: &str, icon: &Path, id: &str) -> Result<()> {
-    unsafe {
-        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
-        link.SetPath(&HSTRING::from(exe.as_os_str()))?;
-        link.SetArguments(&HSTRING::from(arguments))?;
-        link.SetIconLocation(&HSTRING::from(icon.as_os_str()), 0)?;
-        let properties: IPropertyStore = link.cast()?;
-        properties.SetValue(&PKEY_AppUserModel_ID, &PROPVARIANT::from(id))?;
-        properties.Commit()?;
-        link.cast::<IPersistFile>()?.Save(&HSTRING::from(file.as_os_str()), true)
-    }
 }
 pub fn remove_site(app: &SiteApp) {
     // Only what `install_site` wrote.

@@ -520,6 +520,17 @@ receivers.backups=v=>{
 };
 receivers.restore_refused=()=>toast(T.restore_refused,null,7000);
 
+/* New versions, for a copy that the installer put in place. */
+function updateRows(){
+  const {state,version}=D.update;
+  if(state==='not_installed')return [row(T.updates,T.update_not_installed)];
+  const said={checking:T.update_checking,latest:T.update_latest,failed:T.update_failed,ready:T.update_waiting.replace('{0}',version)}[state];
+  const control=state==='ready'?button(T.update_restart,()=>send('update_now'))
+    :button(T.update_check,()=>send('check_update'),{disabled:state==='checking'});
+  return [setting('updates',row(T.updates,T.updates_hint,toggle('updates'))),row(T.update_check_title,said||null,control)];
+}
+receivers.update=v=>{D.update=v;draw()};
+
 /* Report of a problem. Nothing leaves the computer from here. */
 function report(){
   const said=el('textarea',{rows:'4',placeholder:T.report_example}),facts=el('textarea',{rows:'7',spellcheck:'false',dir:'ltr',value:D.report});
@@ -649,6 +660,7 @@ const sections={
   about:['\uE946',T.about,()=>[
     group(null,el('div',{class:'brand'},lily(),el('div',null,el('b',null,'Lys'),el('p',null,T.about_text))),
       row(T.version,D.version,textLink(T.news_start,()=>send('open_page','news'))),row(T.engine,null,el('span',null,'WebView2 '+D.engine))),
+    group(null,...updateRows()),
     group(null,row(T.welcome_again,T.welcome_again_hint,textLink(T.open,()=>send('open_page','welcome'))),
       row(T.report,T.report_hint,button(T.report_action,report)),
       row(T.legal,T.legal_hint,textLink(T.open,()=>send('open_page','legal'))),

@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 /// Settings that only make sense on this computer, or that could surprise on another one.
-const LOCAL_SETTINGS: [&str; 20] = [
+const LOCAL_SETTINGS: [&str; 22] = [
     "backups",
     "battery_saver",
     "clear_on_close",
@@ -29,6 +29,8 @@ const LOCAL_SETTINGS: [&str; 20] = [
     "small_window",
     "text_size",
     "transparent",
+    "update_closed",
+    "updates",
 ];
 /// Ordinary tabs of this computer that the others can see.
 const MAX_OPEN: usize = 200;

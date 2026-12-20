@@ -189,6 +189,11 @@ impl App {
                 self.data.settings.default_closed = true;
                 self.bars_changed();
             }
+            Action::Update => post(Event::Update),
+            Action::CloseUpdate => {
+                self.data.settings.update_closed = self.data.update.clone().unwrap_or_default();
+                self.bars_changed();
+            }
             Action::Unlock => self.unlock(),
             Action::LockNow => self.lock_now(),
             Action::ToggleCompact => {

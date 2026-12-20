@@ -30,7 +30,7 @@ pub fn contains(a: &R, x: f32, y: f32) -> bool {
 
 pub struct Painter {
     d2d: ID2D1Factory,
-    dw: IDWriteFactory,
+    pub dw: IDWriteFactory,
     lily: ID2D1PathGeometry,
     wic: IWICImagingFactory,
     pub text: IDWriteTextFormat,

@@ -1,12 +1,15 @@
 //! The place of Lys in Windows: its entry in the Start menu, its pin in the taskbar, and the default browser.
-use crate::{notifications, sharing, store, window};
+use crate::{
+    place::{self, ID, KIND},
+    sharing, store, window,
+};
 use std::path::{Path, PathBuf};
 use windows::{
     UI::Shell::TaskbarManager,
     Win32::{
         System::{
             Com::{COINIT_MULTITHREADED, CoInitializeEx},
-            Registry::{HKEY, HKEY_CURRENT_USER, REG_SZ, RegSetKeyValueW},
+            Registry::HKEY_CURRENT_USER,
             Threading::GetCurrentProcessId,
         },
         UI::{
@@ -18,13 +21,8 @@ use windows::{
             WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId},
         },
     },
-    core::{HSTRING, PCWSTR, Result},
+    core::{HSTRING, Result},
 };
-
-/// Name of the links and files of Lys in the registry.
-const KIND: &str = "LysHTML";
-const CLIENT: &str = "Software\\Clients\\StartMenuInternet\\Lys";
-const FILES: [&str; 3] = [".htm", ".html", ".pdf"];
 
 fn entry() -> Option<PathBuf> {
     Some(sharing::programs()?.join("Lys.lnk"))
@@ -34,21 +32,21 @@ pub fn claim_name(first_run: bool) {
     let Some(file) = entry() else { return };
     if first_run {
         let exe = std::env::current_exe().unwrap_or_default();
-        let _ = sharing::write_link(&file, &exe, "", &exe, notifications::ID);
+        let _ = place::write_link(&file, &exe, "", &exe, ID);
     }
     // Without the entry, the name would part the windows from a pin that the user made.
     if file.is_file() {
-        let _ = unsafe { SetCurrentProcessExplicitAppUserModelID(&HSTRING::from(notifications::ID)) };
+        let _ = unsafe { SetCurrentProcessExplicitAppUserModelID(&HSTRING::from(ID)) };
     }
 }
 /// Calls `ready` once Windows can ask the user about the pin: it must know the entry, and Lys must be in front.
 pub fn when_ready_to_pin(ready: impl FnOnce() + Send + 'static) {
-    if window::is_test("pin", notifications::ID) {
+    if window::is_test("pin", ID) {
         return;
     }
     std::thread::spawn(move || unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-        let name = HSTRING::from(format!("shell:AppsFolder\\{}", notifications::ID));
+        let name = HSTRING::from(format!("shell:AppsFolder\\{}", ID));
         for _ in 0..600 {
             std::thread::sleep(std::time::Duration::from_secs(1));
             let mut process = 0;
@@ -92,45 +90,11 @@ pub fn choose_default_browser() {
         return;
     }
     let exe = std::env::current_exe().unwrap_or_default();
-    if register(HKEY_CURRENT_USER, &exe).is_ok() {
+    if place::register(HKEY_CURRENT_USER, &exe).is_ok() {
         unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
     }
     window::open_outside("ms-settings:defaultapps?registeredAppUser=Lys");
 }
-fn register(root: HKEY, exe: &Path) -> Result<()> {
-    let exe = exe.display();
-    // What follows the dashes is never read as an option.
-    let (icon, open) = (format!("{exe},0"), format!("\"{exe}\" -- \"%1\""));
-    let (kind, abilities) = (format!("Software\\Classes\\{KIND}"), format!("{CLIENT}\\Capabilities"));
-    let set = |key: &str, name: &str, value: &str| unsafe {
-        let value = HSTRING::from(value);
-        let size = (value.len() as u32 + 1) * 2;
-        let (key, name) = (HSTRING::from(key), HSTRING::from(name));
-        let name = if name.is_empty() { PCWSTR::null() } else { PCWSTR(name.as_ptr()) };
-        RegSetKeyValueW(root, &key, name, REG_SZ.0, Some(value.as_ptr().cast()), size).ok()
-    };
-    set(&kind, "", "Lys Document")?;
-    set(&format!("{kind}\\Application"), "ApplicationName", window::APP_NAME)?;
-    set(&format!("{kind}\\Application"), "ApplicationIcon", &icon)?;
-    set(&format!("{kind}\\DefaultIcon"), "", &icon)?;
-    set(&format!("{kind}\\shell\\open\\command"), "", &open)?;
-    set(CLIENT, "", window::APP_NAME)?;
-    set(&format!("{CLIENT}\\DefaultIcon"), "", &icon)?;
-    set(&format!("{CLIENT}\\shell\\open\\command"), "", &format!("\"{exe}\""))?;
-    set(&abilities, "ApplicationName", window::APP_NAME)?;
-    set(&abilities, "ApplicationDescription", "Lys web browser")?;
-    set(&abilities, "ApplicationIcon", &icon)?;
-    set(&format!("{abilities}\\StartMenu"), "StartMenuInternet", window::APP_NAME)?;
-    for link in ["http", "https"] {
-        set(&format!("{abilities}\\URLAssociations"), link, KIND)?;
-    }
-    for file in FILES {
-        set(&format!("{abilities}\\FileAssociations"), file, KIND)?;
-        set(&format!("Software\\Classes\\{file}\\OpenWithProgids"), KIND, "")?;
-    }
-    set("Software\\RegisteredApplications", window::APP_NAME, &abilities)
-}
-
 /// Windows gives the path of a file, where Lys needs an address.
 pub fn address_of(argument: &str) -> String {
     let path = Path::new(argument);
@@ -146,7 +110,7 @@ pub fn address_of(argument: &str) -> String {
 mod tests {
     use super::*;
     use windows::Win32::System::Registry::{
-        KEY_ALL_ACCESS, REG_PROCESS_APPKEY, RRF_RT_REG_SZ, RegCloseKey, RegGetValueW, RegLoadAppKeyW,
+        HKEY, KEY_ALL_ACCESS, REG_PROCESS_APPKEY, RRF_RT_REG_SZ, RegCloseKey, RegGetValueW, RegLoadAppKeyW,
     };
 
     #[test]
@@ -167,7 +131,7 @@ mod tests {
         let path = HSTRING::from(file.as_os_str());
         let mut root = HKEY::default();
         unsafe { RegLoadAppKeyW(&path, &mut root, KEY_ALL_ACCESS.0, REG_PROCESS_APPKEY, None) }.ok().unwrap();
-        register(root, Path::new("C:\\My apps\\Lys.exe")).unwrap();
+        place::register(root, Path::new("C:\\My apps\\Lys.exe")).unwrap();
         let read = |key: &str, name: &str| {
             let (mut text, mut size) = ([0u16; 256], 512);
             let (key, name) = (HSTRING::from(key), HSTRING::from(name));

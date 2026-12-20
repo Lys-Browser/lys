@@ -1,9 +1,20 @@
-[package]
-name = "lys"
-version = "0.2.0"
+[workspace]
+members = ["setup"]
+default-members = ["."]
+exclude = ["server"]
+
+[workspace.package]
+version = "0.3.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/Lys-Browser/lys"
+
+[package]
+name = "lys"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
 
 [dependencies]
 adblock = { version = "0.13.7", features = ["css-validation"] }

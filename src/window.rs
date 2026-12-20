@@ -13,9 +13,11 @@ use crate::{
     feeds::{self, Feed},
     i18n,
     import::{self, Choice, Imported, Source},
-    links, notifications, pdf, profiles, sharing,
+    links, notifications, pdf,
+    place::QUIT,
+    profiles, sharing,
     store::{self, SavedWindow, SearchEngine, Session},
-    sync, taskbar, translate,
+    sync, taskbar, translate, updates,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -25,7 +27,7 @@ use std::{
     rc::Rc,
     sync::{
         Mutex,
-        atomic::{AtomicIsize, AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -88,7 +90,6 @@ pub const PEEK_TIMER: usize = 4;
 
 /// Requests from a second launch, in `COPYDATASTRUCT::dwData`.
 const OPEN_URL: usize = 1;
-const QUIT: usize = 2;
 const SHOW: usize = 3;
 const NEW_WINDOW: usize = 4;
 const PRIVATE_WINDOW: usize = 5;
@@ -135,6 +136,8 @@ enum Done {
     Synced(i64, Box<account::Answer<sync::Outcome>>),
     Account(u64, &'static str, account::Answer<app::Reply>),
     SentClicked(u64),
+    /// Answer of a check for a new version, asked by this settings page or not.
+    Update(Option<u64>, std::result::Result<updates::Found, ()>),
     /// The processes of the engine have all exited.
     EngineGone,
 }
@@ -243,6 +246,8 @@ fn dispatch(target: Target, e: Event) {
         }
         Event::OpenApp(url) => open_site(url),
         Event::Quit => {
+            // Asked by the installer, which is replacing Lys already, or by the user from a command line.
+            KEEPS_VERSION.store(true, Ordering::Relaxed);
             if !ask_to_leave(None) {
                 close_all();
             }
@@ -276,6 +281,24 @@ fn dispatch(target: Target, e: Event) {
             if !ask_to_leave(None) {
                 close_all();
                 restart();
+            }
+        }
+        Event::Update => {
+            if !ask_to_leave(None) {
+                close_all();
+                if !updates::install(false) {
+                    restart();
+                }
+                KEEPS_VERSION.store(true, Ordering::Relaxed);
+            }
+        }
+        Event::CheckUpdate(id) => look_for_update(Some(id)),
+        Event::UpdateFound(id, found) => {
+            if let Ok(updates::Found::Ready(v)) = &found {
+                with_data(|d| d.update = Some(v.clone()));
+            }
+            for (h, _) in windows() {
+                with_app(h, |a| a.update_found(id, &found));
             }
         }
         Event::Restore(v) => {
@@ -322,6 +345,7 @@ fn dispatch(target: Target, e: Event) {
             if with_data(|d| std::mem::replace(&mut d.env, env).is_none() && d.settings.update_extensions) {
                 extensions::look_for_updates(version);
             }
+            look_for_update(None);
             for (h, _) in windows() {
                 with_app(h, |a| a.start());
                 with_app(h, |a| a.greet());
@@ -649,6 +673,10 @@ pub fn run() -> Result<()> {
             DispatchMessageW(&m);
         }
         notifications::clear();
+        let updates = with_data(|d| d.update.is_some() && d.settings.updates);
+        if updates && !KEEPS_VERSION.load(Ordering::Relaxed) {
+            updates::install(true);
+        }
         let forgets_history = with_data(|d| d.settings.clear_on_close.iter().any(|k| k == "history"));
         if forgets_history {
             taskbar::update(&[]);
@@ -1019,6 +1047,28 @@ fn close_all() {
     unsafe { PostQuitMessage(0) };
 }
 
+// Updates
+/// Set when Lys closes for another reason than the user leaving: the new version then waits.
+static KEEPS_VERSION: AtomicBool = AtomicBool::new(false);
+/// Looks for a new version on another thread. A settings page asks even when the daily check is off.
+fn look_for_update(page: Option<u64>) {
+    if !updates::installed() || page.is_none() && !with_data(|d| d.settings.updates) {
+        if let Some(id) = page {
+            done(Done::Update(Some(id), Err(())));
+        }
+        return;
+    }
+    std::thread::spawn(move || {
+        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        let found = match updates::waiting() {
+            Some(v) if page.is_none() => Ok(updates::Found::Ready(v)),
+            _ if page.is_some() || updates::is_due() => updates::check(),
+            _ => return,
+        };
+        done(Done::Update(page, found));
+    });
+}
+
 // Account
 /// Asks the server on another thread. `Event::AccountAnswer` follows.
 pub fn ask_account(id: u64, what: &'static str, f: impl FnOnce() -> account::Answer<app::Reply> + Send + 'static) {
@@ -1092,6 +1142,7 @@ pub fn sent_clicked(id: u64) {
 }
 /// Starts Lys again on the same profile. The new process waits for this one to exit.
 fn restart() {
+    KEEPS_VERSION.store(true, Ordering::Relaxed);
     if let Ok(exe) = std::env::current_exe() {
         let _ = std::process::Command::new(exe)
             .arg("--profile")
@@ -1162,6 +1213,7 @@ unsafe extern "system" fn hub_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
                         Done::DownloadCheck(id) => Event::DownloadCheck(id),
                         Done::DownloadKept(id, ok) => Event::DownloadKept(id, ok),
                         Done::SentClicked(id) => Event::SentClicked(id),
+                        Done::Update(id, found) => Event::UpdateFound(id, found),
                         Done::Account(id, what, r) => Event::AccountAnswer(id, what, r),
                         Done::Synced(device, r) => Event::Synced(device, r),
                         Done::EngineGone => {
@@ -1198,6 +1250,9 @@ unsafe extern "system" fn hub_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
                 }
                 if !v.is_empty() && with_data(|d| d.settings.backups) {
                     backup::daily();
+                }
+                if !v.is_empty() && updates::is_due() {
+                    look_for_update(None);
                 }
                 if let Some(f) = std::env::var_os("LYS_TEST_STATS") {
                     let r: Vec<_> = v.iter().filter_map(|(h, _)| with_app(*h, |a| a.stats())).collect();
@@ -1686,6 +1741,8 @@ unsafe extern "system" fn main_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> 
                 return handled;
             }
             WM_QUERYENDSESSION => {
+                // Windows does not wait for an installer while it shuts down.
+                KEEPS_VERSION.store(true, Ordering::Relaxed);
                 save();
                 return LRESULT(1);
             }

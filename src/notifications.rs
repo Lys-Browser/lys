@@ -2,6 +2,7 @@
 use crate::{
     app::{Event, post_for},
     i18n::t,
+    place::ID,
     store, window,
 };
 use std::{
@@ -16,9 +17,6 @@ use windows::{
     Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegSetKeyValueW},
     core::{HSTRING, IInspectable, Interface, Ref, Result},
 };
-
-/// Name that Windows knows Lys by in its list of notifications.
-pub const ID: &str = "Lys.Browser";
 
 thread_local! {
     static REGISTERED: Cell<bool> = const { Cell::new(false) };

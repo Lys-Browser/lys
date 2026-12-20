@@ -301,10 +301,10 @@ impl App {
         if !self.is_full() {
             self.local_zones(v);
         }
-        if let Some(a) = self.default_strip() {
-            let width = (self.d.measure(&t("default_choose"), &self.d.bold) + 28.0).min(a.right - a.left - 80.0);
-            v.push((Zone::ChooseDefault, r(a.right - 40.0 - width, a.top + 4.0, width, 28.0)));
-            v.push((Zone::CloseDefault, r(a.right - 34.0, a.top + 4.0, 28.0, 28.0)));
+        if let (Some(a), Some(strip)) = (self.strip_area(), self.strip()) {
+            let width = (self.d.measure(&t(strip.button()), &self.d.bold) + 28.0).min(a.right - a.left - 80.0);
+            v.push((Zone::StripButton, r(a.right - 40.0 - width, a.top + 4.0, width, 28.0)));
+            v.push((Zone::StripClose, r(a.right - 34.0, a.top + 4.0, 28.0, 28.0)));
         }
         let panes = self.panes(self.area());
         if panes.is_empty() && self.is_locked() {
@@ -774,8 +774,8 @@ impl App {
                         | Zone::CustomizeHome
                         | Zone::Splitter(_)
                         | Zone::Unlock
-                        | Zone::ChooseDefault
-                        | Zone::CloseDefault
+                        | Zone::StripButton
+                        | Zone::StripClose
                 )
         };
         let behind = |z: Zone| {
@@ -990,12 +990,13 @@ impl App {
         }
 
         if let (Some(a), Some(button)) =
-            (self.default_strip(), zones.iter().find(|z| z.0 == Zone::ChooseDefault).map(|z| z.1))
+            (self.strip_area(), zones.iter().find(|z| z.0 == Zone::StripButton).map(|z| z.1))
         {
             tl.fill(a, 8.0, c.field);
             d.logo(tl, a.left + 10.0, a.top + 9.0, 18.0, c.accent);
             let x = a.left + 36.0;
-            tl.text(&t("default_ask"), r(x, a.top, (button.left - x - 8.0).max(1.0), a.bottom - a.top), &d.text, c.ink);
+            let text = self.strip_text();
+            tl.text(&text, r(x, a.top, (button.left - x - 8.0).max(1.0), a.bottom - a.top), &d.text, c.ink);
         }
 
         // A site icon, or the first letter of its name while the icon is unknown.
@@ -1072,11 +1073,11 @@ impl App {
                     tl.fill(a, 12.0, fade(c.ink, 0.12 + 0.06 * hover));
                     tl.text(&t("space_unlock"), a, &d.center, c.ink);
                 }
-                Zone::ChooseDefault => {
+                Zone::StripButton => {
                     tl.fill(a, 8.0, fade(c.ink, 0.12 + 0.06 * hover));
-                    tl.text(&t("default_choose"), a, &d.center, c.ink);
+                    tl.text(&t(self.strip().map_or("", |s| s.button())), a, &d.center, c.ink);
                 }
-                Zone::CloseDefault => glyph("\u{E711}", true),
+                Zone::StripClose => glyph("\u{E711}", true),
                 Zone::Tool(i) => glyph(TOOLS[i].1, true),
                 Zone::WebPanel(i) => {
                     let Some(p) = self.data.settings.panels.get(i) else { continue };

@@ -22,11 +22,21 @@ C++ build tools.
 
 ```
 cargo run
-cargo test
+cargo test --workspace
 cargo build --release
 ```
 
-The release build is written to `target/release/lys.exe`.
+The release build is written to `target/release/lys.exe`. The installer carries it inside, so it is built next, with
+`LYS_EXE` set to that file:
+
+```
+$env:LYS_EXE = "$PWD\target\release\lys.exe"
+cargo build --release -p lys-setup
+```
+
+It is written to `target/release/lys-setup.exe`. It installs Lys for the current Windows user, without administrator
+rights, and also repairs, updates and removes it. A copy installed this way looks for new versions once a day: each
+release has an `update.json` that gives the version and the hash of its installer, signed by the publisher.
 
 Data is stored in `%LOCALAPPDATA%\Lys`. Use a separate profile while developing:
 
@@ -57,11 +67,13 @@ open a window in the running copy.
 | `src/accessibility.rs` | Screen readers and contrast themes |
 | `src/feeds.rs` | RSS and GitHub feeds of live folders |
 | `src/i18n.rs` | Translations |
+| `src/updates.rs` | New versions of an installed copy, checked with a signature |
+| `setup/` | Installer and uninstaller, with their own translations |
 | `pages/` | HTML, CSS and JavaScript of the app pages, and the scripts added to websites |
 | `server/` | Server of the accounts, with its own README |
 | `locales/` | One file per language |
 | `legal/` | Privacy policy, terms and third-party licenses |
-| `assets/` | Logo and icons |
+| `assets/` | Logo, icons, and the public key that checks new versions |
 
 ## Contributing
 

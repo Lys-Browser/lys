@@ -9,7 +9,12 @@ const finish=()=>send('finish');
 const day=date=>new Date(date+'T12:00').toLocaleDateString(lang,{dateStyle:'long'});
 
 /* Every version, the newest first. A section is a title, then [glyph, title, text]. */
-const releases=()=>[{version:'0.2.0',date:'2026-12-20',text:[T.news_text,T.news_text2,T.news_text3],picture,sections:[
+const releases=()=>[{version:'0.3.0',date:'2026-12-20',text:[T.news3_text,T.news3_text2],sections:[
+  [T.news_install,['\uE7B8',T.news_installer,T.news_installer_text],['\uE777',T.updates,T.updates_hint],
+    ['\uE718',T.news_pin,T.news_pin_text],['\uE774',T.news_default,T.news_default_text]],
+  [T.account,['\uE895',T.account_about,T.account_about_hint],['\uE724',T.news_send_title,T.news_send],['\uE72D',T.account_shares,T.news_shares]],
+  [T.news_fixes,['\uE750',T.news_word,T.news_word_text]],
+]},{version:'0.2.0',date:'2026-12-20',text:[T.news_text,T.news_text2,T.news_text3],picture,sections:[
   [T.privacy,['\uEA18',T.news_shield,T.news_shield_text],['\uE8F8',T.block_cookie_notices,T.block_cookie_notices_hint],['\uE711',T.block_annoyances,T.block_annoyances_hint],
     ['\uE71B',T.clean_links,T.clean_links_hint],['\uE968',T.dns,T.dns_hint],['\uE74D',T.clear_on_close,T.clear_on_close_hint]],
   [T.news_saving,['\uE8B9',T.tab_previews,T.news_card],['\uE9D9',T.task_manager,T.task_open_hint],['\uE950',T.memory_saver,T.memory_saver_hint],

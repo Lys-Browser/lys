@@ -11,7 +11,7 @@ const FAVORITES_BAR: f32 = 36.0;
 /// Tools for the sites of this computer, over their page.
 const LOCAL_BAR: f32 = 36.0;
 /// Strip about the default browser, with the space under it.
-const DEFAULT_STRIP: f32 = 44.0;
+const NOTICE: f32 = 44.0;
 const COLLAPSED_WIDTH: f32 = 56.0;
 const MIN_SIDEBAR: f32 = 190.0;
 pub(super) const WINDOW_BUTTONS: f32 = 138.0;
@@ -134,17 +134,35 @@ impl App {
             let from = if right || hide_side { 0.0 } else { width };
             r(from, 0.0, if right && !hide_side { end } else { w } - from, height)
         });
-        let top = fixed_height.max(GAP) + if self.asks_default() { DEFAULT_STRIP } else { 0.0 };
+        let top = fixed_height.max(GAP) + if self.strip().is_some() { NOTICE } else { 0.0 };
         Frame { side, bar, page: R { left, top, right: end.max(left + 1.0), bottom: (h - GAP).max(top + 1.0) } }
     }
     /// Whether the strip about the default browser is there, whatever the page.
     fn asks_default(&self) -> bool {
-        !self.data.is_default && !self.data.settings.default_closed && !self.small
+        !self.data.is_default && !self.data.settings.default_closed
     }
-    pub(super) fn default_strip(&self) -> Option<R> {
+    /// The strip over the pages, whatever the page. A new version comes first.
+    pub(super) fn strip(&self) -> Option<Strip> {
+        let update = self.data.update.as_ref().filter(|v| **v != self.data.settings.update_closed);
+        match () {
+            _ if self.small => None,
+            _ if update.is_some() => Some(Strip::Update),
+            _ if self.asks_default() => Some(Strip::Default),
+            _ => None,
+        }
+    }
+    pub(super) fn strip_area(&self) -> Option<R> {
         let a = self.frame(false).page;
-        let shown = self.asks_default() && !self.is_full();
-        shown.then(|| r(a.left, a.top - DEFAULT_STRIP, a.right - a.left, DEFAULT_STRIP - GAP))
+        let shown = self.strip().is_some() && !self.is_full();
+        shown.then(|| r(a.left, a.top - NOTICE, a.right - a.left, NOTICE - GAP))
+    }
+    /// What the strip says.
+    pub(super) fn strip_text(&self) -> String {
+        match self.strip() {
+            Some(Strip::Update) => t("update_ready").replace("{0}", self.data.update.as_deref().unwrap_or_default()),
+            Some(Strip::Default) => t("default_ask"),
+            None => String::new(),
+        }
     }
     /// The user may come back from the settings of Windows.
     pub(super) fn check_default(&mut self) {
@@ -300,6 +318,21 @@ impl App {
             self.hide_preview();
             self.layout();
             self.invalidate();
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Strip {
+    Default,
+    Update,
+}
+impl Strip {
+    /// Key of the text of its button.
+    pub(super) fn button(self) -> &'static str {
+        match self {
+            Strip::Default => "default_choose",
+            Strip::Update => "update_restart",
         }
     }
 }

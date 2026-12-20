@@ -92,6 +92,10 @@ pub struct Settings {
     pub passwords_moved: bool,
     pub autofill: bool,
     pub update_extensions: bool,
+    /// Installs the new versions of Lys when it closes.
+    pub updates: bool,
+    /// Version whose strip the user closed.
+    pub update_closed: String,
     /// Opened instead of the new tab page when Lys starts, empty for none.
     pub home_page: String,
     /// Behind the new tab page: a color such as `#203040`, `picture` for `HOME_PICTURE`, or empty for the theme.
@@ -189,6 +193,8 @@ impl Default for Settings {
             passwords_moved: false,
             autofill: true,
             update_extensions: true,
+            updates: true,
+            update_closed: String::new(),
             home_page: String::new(),
             home_background: String::new(),
             home_sites: None,

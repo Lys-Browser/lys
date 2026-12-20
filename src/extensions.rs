@@ -429,7 +429,7 @@ fn read_updates(xml: &str) -> Vec<(String, String, String)> {
     xml.split("<app").skip(1).filter_map(app).collect()
 }
 /// Compares versions such as `1.10.2`.
-fn number(version: &str) -> Vec<u32> {
+pub fn number(version: &str) -> Vec<u32> {
     version.split(['.', '_']).map(|x| x.parse().unwrap_or(0)).collect()
 }
 

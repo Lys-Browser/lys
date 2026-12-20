@@ -23,9 +23,8 @@ mod tools;
 mod ui;
 
 use crate::{
-    accessibility,
     blocker::BLOCKER,
-    colors::{DEFAULT_HUE, Theme, colorref},
+    colors::{self, DEFAULT_HUE, Theme, colorref},
     draw::*,
     engine::{self, Page, PermissionRequest, Profile, SavedPermission},
     extensions::{Extension, Pending},
@@ -48,7 +47,7 @@ pub use actions::MenuEntry;
 pub use aside::{Player, PlayerKey};
 pub use data::{Changes, Closed, Data};
 use data::{Download, Lingering, default_space};
-use frame::Peek;
+use frame::{Peek, Strip};
 use panel::{Install, Panel};
 pub use popups::{BAR_HEAD, PopoverKind};
 use popups::{BarMode, CommandBar, Popover};
@@ -176,6 +175,10 @@ pub enum Action {
     ChooseDefault,
     /// Closes the strip that asks about it, for good.
     CloseDefault,
+    /// Restarts Lys on its new version.
+    Update,
+    /// Closes the strip about this new version.
+    CloseUpdate,
     Unlock,
     LockNow,
     ToggleCompact,
@@ -303,6 +306,11 @@ pub enum Event {
     TabTask(u64, tasks::TabTask),
     /// Closes everything, then opens it again.
     Restart,
+    /// Closes everything, installs the new version, then opens it.
+    Update,
+    /// Looks for a new version, asked by this settings page.
+    CheckUpdate(u64),
+    UpdateFound(Option<u64>, Result<crate::updates::Found, ()>),
     /// Closes everything, then puts this backup back.
     Restore(serde_json::Value),
     /// Only the engine starts again, asked by this tab. The windows stay.
@@ -622,9 +630,9 @@ pub enum Zone {
     Space(usize),
     /// Asks for Windows Hello, in the middle of a locked space.
     Unlock,
-    /// In the strip about the default browser, over the pages.
-    ChooseDefault,
-    CloseDefault,
+    /// In the strip over the pages, about the default browser or a new version.
+    StripButton,
+    StripClose,
     Edge,
     /// Position in `ui::TOOLS`.
     Tool(usize),
@@ -1425,7 +1433,7 @@ impl App {
     pub fn refresh_theme(&mut self) {
         self.dark = window::system_uses_dark();
         self.follow_battery();
-        self.contrast = accessibility::contrast_theme();
+        self.contrast = colors::contrast_theme();
         let (c, s) = (self.color_scheme(), self.dark());
         for p in self.tabs.iter().filter_map(Tab::page) {
             p.theme(&c, s);
@@ -1461,6 +1469,9 @@ impl App {
             | Event::AccountAnswer(..)
             | Event::Export(_)
             | Event::Restart
+            | Event::Update
+            | Event::CheckUpdate(_)
+            | Event::UpdateFound(..)
             | Event::RestartEngine(_)
             | Event::Restore(_)
             | Event::Measured(_) => {}

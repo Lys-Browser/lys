@@ -1,59 +1,23 @@
 //! UI Automation: describes the native interface to Narrator and other screen readers.
-//! Also reads the contrast themes of Windows.
 #![allow(non_upper_case_globals)]
 use crate::{
     app::{App, GROUPS, Node, Role, Zone},
-    colors::Theme,
     i18n::t,
     window,
 };
 use windows::{
     Win32::{
         Foundation::*,
-        Graphics::{Direct2D::Common::D2D1_COLOR_F, Gdi::*},
+        Graphics::Gdi::{ClientToScreen, ScreenToClient},
         System::{
             Com::SAFEARRAY,
             Ole::{SafeArrayCreateVector, SafeArrayPutElement},
             Variant::{VARIANT, VT_I4},
         },
-        UI::{Accessibility::*, WindowsAndMessaging::*},
+        UI::Accessibility::*,
     },
     core::{BOOL, BSTR, IUnknown, IUnknownImpl, Interface, Result, implement},
 };
-
-/// Colors of the contrast theme in use, if there is one.
-pub fn contrast_theme() -> Option<Theme> {
-    let rgb = |r: f32, g: f32, b: f32| D2D1_COLOR_F { r, g, b, a: 1.0 };
-    // Tests must not change the settings of Windows.
-    #[cfg(debug_assertions)]
-    if std::env::var_os("LYS_TEST_CONTRAST").is_some() {
-        let (black, white) = (rgb(0.0, 0.0, 0.0), rgb(1.0, 1.0, 1.0));
-        return Some(contrast(black, black, white, rgb(0.1, 0.92, 1.0)));
-    }
-    let mut c = HIGHCONTRASTW { cbSize: size_of::<HIGHCONTRASTW>() as u32, ..Default::default() };
-    unsafe {
-        SystemParametersInfoW(
-            SPI_GETHIGHCONTRAST,
-            c.cbSize,
-            Some(&mut c as *mut _ as *mut _),
-            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
-        )
-        .ok()?;
-    }
-    if !c.dwFlags.contains(HCF_HIGHCONTRASTON) {
-        return None;
-    }
-    let color = |i| {
-        let c = unsafe { GetSysColor(i) };
-        let part = |shift: u32| (c >> shift & 255) as f32 / 255.0;
-        rgb(part(0), part(8), part(16))
-    };
-    Some(contrast(color(COLOR_WINDOW), color(COLOR_BTNFACE), color(COLOR_WINDOWTEXT), color(COLOR_HIGHLIGHT)))
-}
-/// Surfaces keep the color of the window, and lines show what is selected.
-fn contrast(base: D2D1_COLOR_F, button: D2D1_COLOR_F, ink: D2D1_COLOR_F, accent: D2D1_COLOR_F) -> Theme {
-    Theme { base, surface: button, field: base, raised: button, ink, muted: ink, accent, danger: ink }
-}
 
 #[derive(Clone, Copy, PartialEq)]
 enum Place {

@@ -29,19 +29,28 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: Format
-        run: cargo fmt --check
+        run: cargo fmt --all --check
       - name: Test
-        run: cargo test --locked
+        run: cargo test --locked --workspace
       - name: Build
         run: cargo build --release --locked
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $env:LYS_EXE = "$PWD/target/release/lys.exe"
+          cargo build --release --locked -p lys-setup
 
       - name: Collect the files
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item target/release/lys.exe out/Lys.exe
-          $hash = (Get-FileHash out/Lys.exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  Lys.exe" | Set-Content -Encoding ascii out/SHA256SUMS.txt
+          Copy-Item target/release/lys-setup.exe out/Lys-setup.exe
+          # One line per file, with Unix line ends, as `sha256sum --check` reads them.
+          $lines = Get-ChildItem out -File | Sort-Object Name | ForEach-Object {
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)`n"
+          }
+          [IO.File]::WriteAllText("$PWD/out/SHA256SUMS.txt", -join $lines)
           Get-Content out/SHA256SUMS.txt
       - uses: actions/upload-artifact@v7
         with:
@@ -81,7 +90,7 @@ jobs:
           LYS_TEST_DATABASE: postgres://lys:lys@localhost/lys
         run: cargo test --locked
 
-  # A version tag (v0.2.0…) makes a draft release. Someone looks it over and
+  # A version tag (v0.2.0…) makes a draft release. Someone looks it over, adds the signed update.json, and
   # publishes it by hand; until then nobody can download it.
   release:
     name: Draft release
