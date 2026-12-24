@@ -589,7 +589,7 @@ dependencies = [
 
 [[package]]
 name = "lys"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "adblock",
  "argon2",
@@ -610,7 +610,7 @@ dependencies = [
 
 [[package]]
 name = "lys-setup"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "miniz_oxide",
  "serde_json",

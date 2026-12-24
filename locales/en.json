@@ -994,5 +994,7 @@
   "news_guide": "A step of the first guide opens the right page of the Windows settings",
   "news_legal": "It now says who hosts the accounts, and where to write to us",
   "news_find": "Search in the settings",
-  "news_find_text": "It also finds the account and the saved passwords, and no longer empties the Profiles page"
+  "news_find_text": "It also finds the account and the saved passwords, and no longer empties the Profiles page",
+  "news5_text": "A small version that fixes installing Lys from another app.",
+  "news_silent": "Lys no longer gets stuck when an app launcher installs or uninstalls it without opening a window"
 }

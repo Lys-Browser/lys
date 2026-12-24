@@ -994,5 +994,7 @@
   "news_guide": "Ein Schritt der Einführung öffnet die richtige Seite der Windows-Einstellungen",
   "news_legal": "Dort steht jetzt, wer die Konten hostet und wo du uns schreiben kannst",
   "news_find": "Suche in den Einstellungen",
-  "news_find_text": "Sie findet auch das Konto und die gespeicherten Passwörter und leert die Seite Profile nicht mehr"
+  "news_find_text": "Sie findet auch das Konto und die gespeicherten Passwörter und leert die Seite Profile nicht mehr",
+  "news5_text": "Eine kleine Version, die die Installation von Lys aus einer anderen App korrigiert.",
+  "news_silent": "Lys bleibt nicht mehr hängen, wenn ein App-Launcher es ohne Fenster installiert oder deinstalliert"
 }

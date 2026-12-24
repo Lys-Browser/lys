@@ -994,5 +994,7 @@
   "news_guide": "Uma etapa do guia inicial abre a página certa das configurações do Windows",
   "news_legal": "Agora elas dizem quem hospeda as contas e onde nos escrever",
   "news_find": "Busca nas configurações",
-  "news_find_text": "Ela também encontra a conta e as senhas salvas, e não esvazia mais a página Perfis"
+  "news_find_text": "Ela também encontra a conta e as senhas salvas, e não esvazia mais a página Perfis",
+  "news5_text": "Uma pequena versão que corrige a instalação do Lys a partir de outro aplicativo.",
+  "news_silent": "O Lys não trava mais quando um iniciador de aplicativos o instala ou desinstala sem abrir uma janela"
 }

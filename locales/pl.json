@@ -994,5 +994,7 @@
   "news_guide": "Jeden z kroków przewodnika otwiera właściwą stronę ustawień systemu Windows",
   "news_legal": "Mówią teraz, kto hostuje konta i gdzie można do nas napisać",
   "news_find": "Wyszukiwanie w ustawieniach",
-  "news_find_text": "Znajduje też konto i zapisane hasła oraz nie opróżnia już strony Profile"
+  "news_find_text": "Znajduje też konto i zapisane hasła oraz nie opróżnia już strony Profile",
+  "news5_text": "Mała wersja, która naprawia instalowanie Lys z innej aplikacji.",
+  "news_silent": "Lys nie zawiesza się już, gdy program uruchamiający aplikacje instaluje go lub odinstalowuje bez otwierania okna"
 }

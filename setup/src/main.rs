@@ -1,7 +1,8 @@
 //! Installs, updates and removes Lys. The same program stays beside Lys, where it is the uninstaller.
 //!
 //! `--uninstall` removes Lys. `--update` installs without a question, then opens Lys with what follows `--`.
-//! `--quiet` shows nothing and does not open Lys. `--after <process>` first waits for that process to exit.
+//! `--quiet` shows nothing and does not open Lys. App stores that start every installer the same way use `/S` for it.
+//! `--after <process>` first waits for that process to exit.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod access;
@@ -35,7 +36,7 @@ fn main() {
         match x.as_str() {
             "--uninstall" => uninstall = true,
             "--update" => update = true,
-            "--quiet" => quiet = true,
+            "--quiet" | "/S" => quiet = true,
             "--after" => after = args.next().and_then(|x| x.parse().ok()),
             "--" => for_lys.extend(args.by_ref()),
             _ => {}

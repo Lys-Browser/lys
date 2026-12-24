@@ -994,5 +994,7 @@
   "news_guide": "Un passaggio della guida iniziale apre la pagina giusta delle impostazioni di Windows",
   "news_legal": "Ora dicono chi ospita gli account e dove scriverci",
   "news_find": "Ricerca nelle impostazioni",
-  "news_find_text": "Trova anche l'account e le password salvate, e non svuota più la pagina Profili"
+  "news_find_text": "Trova anche l'account e le password salvate, e non svuota più la pagina Profili",
+  "news5_text": "Una piccola versione che corregge l'installazione di Lys da un'altra app.",
+  "news_silent": "Lys non resta più bloccato quando un launcher di app lo installa o disinstalla senza aprire una finestra"
 }

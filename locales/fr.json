@@ -994,5 +994,7 @@
   "news_guide": "Une étape du guide du début ouvre la bonne page des paramètres de Windows",
   "news_legal": "Elles disent maintenant qui héberge les comptes, et où nous écrire",
   "news_find": "Recherche dans les réglages",
-  "news_find_text": "Elle trouve aussi le compte et les mots de passe enregistrés, et ne vide plus la page Profils"
+  "news_find_text": "Elle trouve aussi le compte et les mots de passe enregistrés, et ne vide plus la page Profils",
+  "news5_text": "Une petite version qui corrige l'installation de Lys depuis une autre application.",
+  "news_silent": "Lys ne reste plus bloqué quand un lanceur d'applications l'installe ou le désinstalle sans ouvrir de fenêtre"
 }

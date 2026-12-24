@@ -994,5 +994,7 @@
   "news_guide": "Un paso de la guía inicial abre la página correcta de la configuración de Windows",
   "news_legal": "Ahora dice quién aloja las cuentas y dónde escribirnos",
   "news_find": "Búsqueda en los ajustes",
-  "news_find_text": "También encuentra la cuenta y las contraseñas guardadas, y ya no vacía la página Perfiles"
+  "news_find_text": "También encuentra la cuenta y las contraseñas guardadas, y ya no vacía la página Perfiles",
+  "news5_text": "Una versión pequeña que corrige la instalación de Lys desde otra aplicación.",
+  "news_silent": "Lys ya no se queda bloqueado cuando un lanzador de aplicaciones lo instala o desinstala sin abrir una ventana"
 }

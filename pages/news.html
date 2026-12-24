@@ -9,7 +9,9 @@ const finish=()=>send('finish');
 const day=date=>new Date(date+'T12:00').toLocaleDateString(lang,{dateStyle:'long'});
 
 /* Every version, the newest first. A section is a title, then [glyph, title, text]. */
-const releases=()=>[{version:'0.4.0',date:'2026-12-24',text:[T.news4_text,T.news4_text2],sections:[
+const releases=()=>[{version:'0.4.1',date:'2026-12-24',text:[T.news5_text],sections:[
+  [T.news_fixes,['\uE7B8',T.news_installer,T.news_silent]],
+]},{version:'0.4.0',date:'2026-12-24',text:[T.news4_text,T.news4_text2],sections:[
   [T.news_install,['\uE896','WebView2',T.news_engine_text],['\uE774',T.news_default,T.news_guide],['\uE8A5',T.legal,T.news_legal]],
   [T.news_fixes,['\uE721',T.news_find,T.news_find_text]],
 ]},{version:'0.3.0',date:'2026-12-20',text:[T.news3_text,T.news3_text2],sections:[

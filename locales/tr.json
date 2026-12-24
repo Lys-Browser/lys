@@ -994,5 +994,7 @@
   "news_guide": "Başlangıç rehberinin bir adımı Windows ayarlarının doğru sayfasını açar",
   "news_legal": "Artık hesapları kimin barındırdığını ve bize nereden yazabileceğini söylüyor",
   "news_find": "Ayarlarda arama",
-  "news_find_text": "Hesabı ve kayıtlı parolaları da bulur ve Profiller sayfasını artık boşaltmaz"
+  "news_find_text": "Hesabı ve kayıtlı parolaları da bulur ve Profiller sayfasını artık boşaltmaz",
+  "news5_text": "Lys'in başka bir uygulamadan yüklenmesini düzelten küçük bir sürüm.",
+  "news_silent": "Bir uygulama başlatıcısı Lys'i pencere açmadan yüklediğinde veya kaldırdığında Lys artık takılıp kalmıyor"
 }
