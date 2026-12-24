@@ -70,5 +70,8 @@
   "stop_ask": "설치를 중지할까요?",
   "stop_detail": "이미 복사된 파일은 제거됩니다.",
   "stop": "중지",
-  "go_on": "계속"
+  "go_on": "계속",
+  "step_engine": "Microsoft의 엔진 WebView2를 설치하는 중입니다. 몇 분 정도 걸릴 수 있습니다.",
+  "engine": "WebView2를 설치하지 못했습니다",
+  "engine_detail": "Lys는 Microsoft의 이 엔진으로 페이지를 표시하는데, 이 컴퓨터에 없습니다. 인터넷 연결을 확인한 다음 다시 시도하세요."
 }

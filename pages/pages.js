@@ -78,16 +78,17 @@ function frame(title,placeholder){
 let navShape='';
 const tally=n=>n?number.format(n):'';
 function nav(entries,current,choose){
+  // An entry that is not open yet has a text that says so, `off`.
   // Buttons that stay are updated in place: new ones would replay their hover under the cursor.
-  const shape=JSON.stringify(entries.map(([id,glyph,label,count,depth])=>[id,glyph,label,count!=null,depth]));
+  const shape=JSON.stringify(entries.map(([id,glyph,label,count,depth,off])=>[id,glyph,label,count!=null,depth,off]));
   if(shape===navShape)return entries.forEach(([id,,,count],i)=>{
     const b=$('nav').children[i];
     b.setAttribute('aria-current',String(id===current));b.onclick=()=>choose(id);
     if(count!=null)b.lastChild.textContent=tally(count);
   });
   navShape=shape;
-  $('nav').replaceChildren(...entries.map(([id,glyph,label,count,depth])=>
-    el('button',{type:'button',style:depth?'padding-inline-start:'+(16+depth*16)+'px':null,'aria-current':String(id===current),onclick:()=>choose(id)},icon(glyph),el('span',null,label),count!=null&&el('small',null,tally(count)))));
+  $('nav').replaceChildren(...entries.map(([id,glyph,label,count,depth,off])=>
+    el('button',{type:'button',disabled:!!off,style:depth?'padding-inline-start:'+(16+depth*16)+'px':null,'aria-current':String(id===current),onclick:()=>choose(id)},icon(glyph),el('span',null,label),count!=null&&el('small',null,tally(count)),off&&el('em',null,off))));
 }
 const empty=(glyph,title,text,...actions)=>el('div',{class:'empty'},icon(glyph),el('b',null,title),el('p',null,text),actions.length?el('div',{class:'actions'},actions):null);
 
@@ -173,7 +174,7 @@ const S=D.settings,E=D.space;
 let serial=0;
 const row=(title,hint,control,o={})=>{
   const id=control?.matches?.('input,select')?control.id||=('s'+serial++):null;
-  const e=el('div',{class:'row '+(o.class||'')},el('div',{class:'l'},id?el('label',{for:id},title):el('b',null,title),hint&&el('small',null,hint)),control);
+  const e=el('div',{class:'row '+(o.class||'')},el('div',{class:'l'},id?el('label',{for:id},title):el('b',null,title),o.note&&el('em',null,o.note),hint&&el('small',null,hint)),control);
   e.words=fold([title,hint,o.words].filter(Boolean).join(' '));
   return e;
 };

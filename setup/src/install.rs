@@ -1,5 +1,6 @@
 //! Installs, repairs, updates and removes Lys, for the current user of Windows only.
 use crate::{
+    engine,
     files::{self, BROWSER, Stop, UNINSTALLER},
     place::{self, CLIENT, FILES, ID, KIND, set},
 };
@@ -34,6 +35,8 @@ pub enum Failure {
     Blocked(PathBuf),
     /// Another program has this file open.
     Busy(PathBuf),
+    /// WebView2 was missing, and could not be installed.
+    Engine,
     Other(String),
 }
 impl Failure {
@@ -49,6 +52,8 @@ impl Failure {
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Step {
+    /// WebView2, when it is missing.
+    Engine,
     Files,
     /// Start menu and desktop.
     Links,
@@ -153,7 +158,7 @@ impl Place {
     }
 }
 
-fn read(root: HKEY, key: &str, name: &str) -> Option<String> {
+pub fn read(root: HKEY, key: &str, name: &str) -> Option<String> {
     let (mut text, mut size) = ([0u16; 512], 1024);
     let data = Some(text.as_mut_ptr().cast());
     let (key, name) = (HSTRING::from(key), HSTRING::from(name));
@@ -167,6 +172,15 @@ pub fn number(version: &str) -> Vec<u32> {
 
 /// `fresh` also adds what the user may have removed on purpose since the last time.
 pub fn install(place: &Place, fresh: bool, say: &dyn Fn(News), stop: &AtomicBool) -> End {
+    // First, because Lys is of no use without it: if it fails, nothing is left half done.
+    if engine::is_missing() {
+        say(News::Step(Step::Engine));
+        match engine::install(stop) {
+            Ok(true) => {}
+            Ok(false) => return End::Stopped,
+            Err(f) => return End::Failed(f),
+        }
+    }
     say(News::Step(Step::Files));
     // Tests need time to stop it.
     let slow = cfg!(debug_assertions) && std::env::var_os("LYS_TEST_SLOW").is_some();

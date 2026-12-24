@@ -70,5 +70,8 @@
   "stop_ask": "Przerwać instalację?",
   "stop_detail": "To, co już skopiowano, zostanie usunięte.",
   "stop": "Przerwij",
-  "go_on": "Kontynuuj"
+  "go_on": "Kontynuuj",
+  "step_engine": "Instalowanie WebView2, silnika firmy Microsoft. To może potrwać kilka minut.",
+  "engine": "Nie udało się zainstalować WebView2",
+  "engine_detail": "Lys wyświetla strony za pomocą tego silnika firmy Microsoft, którego brakuje na tym komputerze. Sprawdź połączenie z internetem i spróbuj ponownie."
 }

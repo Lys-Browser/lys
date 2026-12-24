@@ -12,6 +12,7 @@ mod colors;
 #[path = "../../src/draw.rs"]
 #[allow(dead_code)]
 mod draw;
+mod engine;
 mod files;
 mod i18n;
 mod install;

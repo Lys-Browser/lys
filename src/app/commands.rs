@@ -164,7 +164,7 @@ impl App {
             let state = if now[key] == true { "is_on" } else { "is_off" };
             add(setting, t(title), t(state), Action::ToggleSetting(key));
         }
-        for title in SETTINGS {
+        for title in SETTINGS.into_iter().filter(|x| *x != "account" || !self.accounts_closed()) {
             add(setting, t(title), t("settings"), Action::ShowSetting(title));
         }
         found.sort_by_key(|x| x.0);

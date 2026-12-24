@@ -70,5 +70,8 @@
   "stop_ask": "Yükleme durdurulsun mu?",
   "stop_detail": "Şimdiye kadar kopyalananlar kaldırılacak.",
   "stop": "Durdur",
-  "go_on": "Devam et"
+  "go_on": "Devam et",
+  "step_engine": "Microsoft'un motoru WebView2 yükleniyor. Bu birkaç dakika sürebilir.",
+  "engine": "WebView2 yüklenemedi",
+  "engine_detail": "Lys sayfaları Microsoft'un bu motoruyla gösterir ve bu bilgisayarda eksik. İnternet bağlantını kontrol et, sonra yeniden dene."
 }

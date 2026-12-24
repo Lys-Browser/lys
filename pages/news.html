@@ -9,7 +9,10 @@ const finish=()=>send('finish');
 const day=date=>new Date(date+'T12:00').toLocaleDateString(lang,{dateStyle:'long'});
 
 /* Every version, the newest first. A section is a title, then [glyph, title, text]. */
-const releases=()=>[{version:'0.3.0',date:'2026-12-20',text:[T.news3_text,T.news3_text2],sections:[
+const releases=()=>[{version:'0.4.0',date:'2026-12-24',text:[T.news4_text,T.news4_text2],sections:[
+  [T.news_install,['\uE896','WebView2',T.news_engine_text],['\uE774',T.news_default,T.news_guide],['\uE8A5',T.legal,T.news_legal]],
+  [T.news_fixes,['\uE721',T.news_find,T.news_find_text]],
+]},{version:'0.3.0',date:'2026-12-20',text:[T.news3_text,T.news3_text2],sections:[
   [T.news_install,['\uE7B8',T.news_installer,T.news_installer_text],['\uE777',T.updates,T.updates_hint],
     ['\uE718',T.news_pin,T.news_pin_text],['\uE774',T.news_default,T.news_default_text]],
   [T.account,['\uE895',T.account_about,T.account_about_hint],['\uE724',T.news_send_title,T.news_send],['\uE72D',T.account_shares,T.news_shares]],
@@ -58,7 +61,7 @@ function show(r){
     el('li',null,icon(glyph),el('div',null,el('b',null,name),el('p',null,text)))))));
   const versions=el('nav',{'aria-label':T.versions},el('h2',null,T.versions),all.map(x=>
     el('button',{type:'button','aria-current':x===r?'true':null,onclick:()=>{show(x);scrollTo(0,0)}},el('span',null,el('b',null,x.version),el('small',null,day(x.date))),x===all[0]&&el('em',null,T.latest_version))));
-  const list=el('div',{class:'list'},el('div',{class:'rail'},versions,el('div',{class:'jump'},r.sections.map(([title],i)=>textLink(title,()=>go(sections[i]))))),el('div',null,sections));
+  const list=el('div',{class:'list'},el('div',{class:'rail'},versions,el('div',{class:'jump'},r.sections.map(([title],i)=>{const soon=title===T.account&&D.account.closed;return textLink([title,' ',soon&&el('em',null,T.soon)],()=>go(sections[i]),{disabled:soon})}))),el('div',null,sections));
   document.body.replaceChildren(el('main',{id:'release','aria-label':T.news},
     el('header',null,lily(),el('b',null,'Lys'),button(T.skip,finish)),
     el('div',{class:'hero'},el('h1',null,fmt(T.news_title,r.version)),el('time',{datetime:r.date},day(r.date)),

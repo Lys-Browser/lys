@@ -32,6 +32,8 @@ h1{font-size:24px;line-height:1.2;font-weight:600;padding-inline-start:16px;text
 nav{position:relative;display:flex;flex-direction:column;gap:2px}
 nav button{display:flex;align-items:center;gap:12px;min-height:40px;padding:4px 16px;border:0;border-radius:12px;background:none;text-align:start;line-height:1.3;transition:background .12s}
 nav button:hover{background:var(--card)}
+nav button:disabled{cursor:default;background:none}
+nav button:disabled>:not(em){opacity:.55}
 nav button.into{background:var(--soft);box-shadow:inset 0 0 0 2px var(--accent)}
 nav button[aria-current=true]{anchor-name:--current;background:none;transition:none;font-weight:600}
 /* One highlight slides between the sections. */
@@ -78,6 +80,8 @@ nav small{color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}
 .link:hover::after,.link:focus-visible::after{clip-path:inset(0);animation:wave .7s linear infinite}
 .link:active{translate:0 1px;transition-duration:.12s}
 .link:disabled{opacity:.55;pointer-events:none}
+.link:disabled:has(em){opacity:1;color:var(--muted)}
+.link em{margin-inline-start:8px}
 .link.danger::after{background:var(--danger)}
 @keyframes wave{to{mask-position-x:14px}}
 .row>.actions:has(.link){gap:12px 24px}
@@ -329,7 +333,7 @@ dialog .pick+.pick{margin-top:0}
 .rail nav button{min-height:56px}
 .rail nav b{display:block;font-weight:600}
 .rail nav small{display:block;white-space:nowrap}
-.rail nav em{padding:2px 8px;border-radius:6px;background:var(--softer);font-size:12px;font-style:normal;font-weight:500}
+em{padding:2px 8px;border-radius:6px;background:var(--softer);font-size:12px;font-style:normal;font-weight:500}
 .jump{display:grid;justify-items:start;gap:0 20px;padding-inline-start:12px}
 .list section{scroll-margin-top:88px}
 .list section+section{padding-top:56px}

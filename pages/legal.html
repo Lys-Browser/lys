@@ -28,7 +28,7 @@ function components(q){
 }
 const extras={
   privacy:()=>el('div',{class:'actions'},button(T.export_data,exportData),button(T.erase_data,eraseData,{class:'danger'})),
-  publisher:()=>el('dl',null,[[T.publisher_name,D.publisher.name],[T.contact,D.publisher.contact],[T.publisher_host,D.publisher.host]].flatMap(([t,v])=>[el('dt',null,t),el('dd',null,v||T.to_fill)])),
+  publisher:()=>el('dl',null,[[T.publisher_name,T.anonymous],[T.contact,link(D.publisher.contact.replace(/^https:\/\//,''),D.publisher.contact)],[T.publisher_host,D.publisher.host]].flatMap(([t,v])=>[el('dt',null,t),el('dd',null,v)])),
   licenses:()=>components(''),
 };
 const has=(text,q)=>fold(q).split(/\s+/).every(w=>fold(text).includes(w));

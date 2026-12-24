@@ -70,5 +70,8 @@
   "stop_ask": "要停止安装吗？",
   "stop_detail": "已复制的内容将被移除。",
   "stop": "停止",
-  "go_on": "继续"
+  "go_on": "继续",
+  "step_engine": "正在安装 Microsoft 的引擎 WebView2，可能需要几分钟。",
+  "engine": "无法安装 WebView2",
+  "engine_detail": "Lys 使用 Microsoft 的这个引擎显示网页，但这台电脑上没有它。请检查网络连接，然后重试。"
 }

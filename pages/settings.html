@@ -469,10 +469,10 @@ function showAccount(){
   const when=t=>moment.format(t*1000);
   if(!account.name)return accountBox.replaceChildren(group(null,
     row(T.account_about,T.account_about_hint,el('div',{class:'actions'},
-      textLink(T.account_create,()=>join('create',T.account_create,nameField(),['password',T.account_password],['again',T.account_password_again])),
-      button(T.account_sign_in,()=>join('sign_in',T.account_sign_in,nameField(),['password',T.account_password])))),
+      textLink(T.account_create,()=>join('create',T.account_create,nameField(),['password',T.account_password],['again',T.account_password_again]),{disabled:account.closed}),
+      button(T.account_sign_in,()=>join('sign_in',T.account_sign_in,nameField(),['password',T.account_password]),{disabled:account.closed})),{note:account.closed&&T.soon}),
     account.error&&row(reason(account.error)),
-    row(T.account_recover,null,textLink(T.account_recovery,()=>join('recover',T.account_recover,nameField(),['recovery',T.account_recovery,{type:'text'}],['password',T.account_password_new],['again',T.account_password_again])))));
+    row(T.account_recover,null,textLink(T.account_recovery,()=>join('recover',T.account_recover,nameField(),['recovery',T.account_recovery,{type:'text'}],['password',T.account_password_new],['again',T.account_password_again]),{disabled:account.closed}))));
   const pick=(key,name,hint)=>row(name,hint,el('input',{type:'checkbox',class:'switch',role:'switch',checked:account.choices[key],onchange:e=>{account.choices[key]=e.target.checked;ask('choices',{choices:account.choices})}}));
   accountBox.replaceChildren(
     group(null,row(fmt(T.account_signed,account.name),account.error?reason(account.error):account.time?fmt(T.account_synced,when(account.time)):T.account_syncing,
@@ -610,7 +610,8 @@ const sections={
     group(T.forms,
       setting('autofill',row(T.autofill,T.autofill_hint,toggle('autofill'))))]],
   account:['\uE753',T.account,()=>[accountBox]],
-  profiles:['\uE77B',T.profiles,()=>[profiles]],
+  // A search takes out the lines that do not match, and this group is kept from one search to the next.
+  profiles:['\uE77B',T.profiles,()=>{if(profiles.children.length<people.length+2)showProfiles();return [profiles]}],
   passwords:['\uE8D7',T.passwords_title,()=>[
     group(null,
       setting('passwords',row(T.passwords,T.passwords_hint,toggle('passwords'))),
@@ -670,12 +671,12 @@ const sections={
 
 function draw(){
   const q=fold(search.value.trim()),has=text=>q.split(/\s+/).every(w=>text.includes(w));
-  nav(Object.entries(sections).map(([id,[g,t]])=>[id,g,t]),q?'':view,id=>{stopRecording();search.value='';search.dispatchEvent(new Event('input'));view=id;scrollTo(0,0);draw();enter($('list'));send('section',id);opened(id)});
+  nav(Object.entries(sections).map(([id,[g,t]])=>[id,g,t,null,0,id==='account'&&account.closed&&T.soon]),q?'':view,id=>{stopRecording();search.value='';search.dispatchEvent(new Event('input'));view=id;scrollTo(0,0);draw();enter($('list'));send('section',id);opened(id)});
   if(!q)return $('list').replaceChildren(...sections[view][2]());
   const found=[];
   for(const [,t,make] of Object.values(sections)){
     const groups=make().filter(g=>{
-      const title=fold(t+' '+(g.querySelector('h2')?.textContent||''));
+      const title=fold(t+' '+(g.querySelector('h2')?.textContent||''))+' '+(g.words||'');
       if(has(title))return true;
       const rows=[...g.children].filter(r=>r.words!=null);
       rows.forEach(r=>{if(!has(r.words))r.remove()});
@@ -703,7 +704,7 @@ receivers.login_shown=v=>v.password!=null&&loginRows.get(loginKey(v))?.(v.passwo
 receivers.login_copied=()=>toast(T.copied_password);
 receivers.passwords_added=n=>toast(n==null?T.passwords_invalid:fmt(T.passwords_added,number.format(n)));
 receivers.imported=v=>{Object.assign(S,v.values);draw();showImported(v)};
-if(sections[D.section])view=D.section;
+if(sections[D.section]&&!(D.section==='account'&&account.closed))view=D.section;
 if(D.wanted){search.value=D.wanted;search.dispatchEvent(new Event('input'))}
 showAccount();opened(view);
 draw();enter($('list'));

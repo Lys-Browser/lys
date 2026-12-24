@@ -7,7 +7,8 @@ A fast, lightweight web browser for Windows, with a native interface and a built
 - Several windows, and private windows that leave no history or cookies behind
 - Idle tabs go to sleep to free memory
 - Ads and trackers blocked with EasyList and EasyPrivacy
-- Optional account that syncs computers, with end-to-end encryption. Saved passwords never leave the computer
+- Optional account that syncs computers, with end-to-end encryption, not open yet. Saved passwords never leave the
+  computer
 - No ads of its own and no analytics
 - Available in 13 languages
 

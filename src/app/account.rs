@@ -40,9 +40,14 @@ impl App {
             self.send(o.id, "account", self.account_state());
         }
     }
+    /// Accounts are not open while Lys has no server. A computer that already has an account keeps it.
+    pub(super) fn accounts_closed(&self) -> bool {
+        account::SERVER.is_empty() && self.data.sync.account.is_none()
+    }
     pub(super) fn account_state(&self) -> Value {
         let s = &self.data.sync;
         let mut v = json!({ "error": s.error, "minimum": account::MIN_PASSWORD, "server": account::SERVER });
+        v["closed"] = self.accounts_closed().into();
         if let Some(a) = &s.account {
             (v["name"], v["server"]) = (a.name.as_str().into(), a.server.as_str().into());
             (v["choices"], v["time"]) = (json!(a.choices), s.shadow.time.into());

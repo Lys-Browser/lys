@@ -5,7 +5,7 @@
 const D=/*DATA*/null;
 /*SHARED*/
 document.title=T.welcome;
-let sources=null,from=0,summary='';
+let sources=null,from=0,summary='',asked=false;
 /* options: [value, title, detail] */
 const radios=(name,options,current,change)=>el('div',{class:'from',role:'radiogroup'},options.map(([v,title,detail])=>
   el('label',null,el('input',{type:'radio',name,checked:v===current,onchange:()=>change(v)}),el('span',null,el('b',null,title),detail&&el('small',null,detail)))));
@@ -37,16 +37,31 @@ const pages=[
   {id:'search',body:()=>[el('h1',null,T.welcome_search),el('p',null,T.welcome_search_text),
     radios('engine',D.searchEngines.map(n=>[n,n]),S.search_engine,v=>send('search_engine',S.search_engine=v)),
     group(null,row(T.blocker,T.blocker_hint,toggle('blocker')),row(T.passwords,T.passwords_hint,toggle('passwords')))]},
+  {id:'default',
+    body:()=>[el('h1',null,T.welcome_default),el('p',null,T.welcome_default_text),
+      D.isDefault?el('div',{class:'empty',role:'status'},icon('\uE73E'),el('b',null,T.welcome_default_done))
+        :group(null,row(T.welcome_default_where,T.welcome_default_hint,asked&&button(T.open,()=>send('choose_default'))))],
+    get ready(){return !D.isDefault&&!asked},
+    get next(){return this.ready?T.default_choose:T.next},
+    get skip(){return this.ready&&(()=>steps.show(steps.at+1))},
+    /* The first press opens the settings of Windows, the second one goes on. */
+    go(){
+      if(!this.ready)return true;
+      send('choose_default');asked=true;steps.draw();
+    }},
   {id:'done',next:T.welcome_finish,body:()=>[el('h1',null,T.welcome_done),el('p',null,T.welcome_done_text),
     group(null,...[[T.new_tab,'Ctrl','T'],[T.go_to_address,'Ctrl','L'],[T.toggle_sidebar,'Ctrl','B'],[T.settings,'Ctrl',',']].map(shortcut))],
     go(){send('finish')}},
 ];
+/* Nothing to ask when Windows already opens links with Lys. */
+if(D.isDefault&&D.section!=='default')pages.splice(pages.findIndex(p=>p.id==='default'),1);
 const steps=guide(pages,T.welcome,{changed(i){
   send('section',pages[i].id);
   if(pages[i].id==='import'&&!sources)send('import_sources');
 }});
 receivers.sources=v=>{sources=v;from=0;steps.draw()};
 receivers.imported=v=>{Object.assign(S,v.values);summary=importSummary(v);steps.draw()};
+receivers.is_default=v=>{D.isDefault=v;steps.draw()};
 receivers.theme=t=>{D.dark=t.dark;applyTheme(t)};
 steps.show(Math.max(0,pages.findIndex(p=>p.id===D.section)));
 </script>

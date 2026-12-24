@@ -13,6 +13,7 @@ use std::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
+    time::Instant,
 };
 use windows::{
     Win32::Graphics::{Direct2D::Common::D2D1_COLOR_F, DirectWrite::*},
@@ -122,6 +123,8 @@ enum Part {
     /// A glyph in a circle, for bad news or not.
     Sign(&'static str, bool),
     Progress(f32),
+    /// Something goes on, but nobody knows how far it is.
+    Waiting,
     /// Covers the screen under a question, then its panel.
     Shade,
     Panel,
@@ -206,6 +209,8 @@ pub struct App {
     /// Changes with each screen, whose content then appears again.
     entered: u64,
     shown: Cell<f32>,
+    /// Moves what waits.
+    start: Instant,
     theme: Theme,
 }
 
@@ -250,6 +255,7 @@ impl App {
             m: Motion::default(),
             entered: 0,
             shown: Cell::new(0.0),
+            start: Instant::now(),
             theme: theme(),
         })
     }
@@ -308,7 +314,13 @@ impl App {
     /// Returns false when there is nothing left to show.
     pub fn receive(&mut self, news: News) -> bool {
         match news {
-            News::Step(s) => self.step = s,
+            News::Step(s) => {
+                self.step = s;
+                // This one can take minutes.
+                if s == Step::Engine {
+                    window::screen_changed();
+                }
+            }
             News::Share(x) => self.share = x,
             News::Committed => (self.can_stop, self.asks_stop) = (false, false),
             News::Closed(true) => {
@@ -459,7 +471,7 @@ impl App {
             }
             Part::Note(_, text) => self.height(Font::Small, text, width - 28.0).max(18.0),
             Part::Sign(..) => 56.0,
-            Part::Progress(_) => 4.0,
+            Part::Progress(_) | Part::Waiting => 4.0,
             _ => 24.0,
         }
     }
@@ -473,7 +485,7 @@ impl App {
             let h = self.part_height(&part, width);
             let l = match part {
                 Part::Lily(_) | Part::Sign(..) => h,
-                Part::Progress(_) => 260.0,
+                Part::Progress(_) | Part::Waiting => 260.0,
                 _ => width,
             };
             let x = if centered { (WIDTH - l) / 2.0 } else { 40.0 };
@@ -632,6 +644,7 @@ impl App {
                     Some(Failure::DiskFull) => ("disk_full", "disk_full_detail", String::new()),
                     Some(Failure::Blocked(f)) => ("blocked", "blocked_detail", f.display().to_string()),
                     Some(Failure::Busy(f)) => ("busy", "busy_detail", f.display().to_string()),
+                    Some(Failure::Engine) => ("engine", "engine_detail", String::new()),
                     Some(Failure::Other(e)) => (failed, "failed_detail", e.clone()),
                     None => (failed, "failed_detail", String::new()),
                 };
@@ -657,6 +670,7 @@ impl App {
         };
         let step = match self.step {
             _ if self.closing => "closing",
+            Step::Engine => "step_engine",
             Step::Files if removing => "step_remove",
             Step::Files => "step_files",
             Step::Links => "step_links",
@@ -664,14 +678,18 @@ impl App {
             Step::Data => "step_data",
         };
         let shown = self.shown.get();
+        let progress = if self.waits() { Part::Waiting } else { Part::Progress(shown) };
         // The lily fills while Lys arrives, and empties while it leaves.
         let parts = vec![
             (0.0, Zone::None, Part::Lily(if removing { 1.0 - shown } else { shown })),
             (16.0, Zone::None, Part::Text(Font::Title, t(title), Ink::Strong)),
             (6.0, Zone::None, Part::Text(Font::Body, t(step), Ink::Muted)),
-            (22.0, Zone::None, Part::Progress(shown)),
+            (22.0, Zone::None, progress),
         ];
         self.column(true, 12.0, parts)
+    }
+    fn waits(&self) -> bool {
+        self.screen == Screen::Working && self.step == Step::Engine && !self.closing
     }
     fn ask_to_stop(&self, v: &mut Vec<Item>) {
         // Nothing under the question can be used.
@@ -702,7 +720,7 @@ impl App {
                 Part::Check(s, on) => (s, Role::Check(on)),
                 Part::Progress(x) => (format!("{} %", (x * 100.0).round()), Role::Progress),
                 Part::Glyph(_) => (t(if i.zone == Zone::Close { "close" } else { "minimize" }), Role::Button),
-                Part::Lily(_) | Part::Sign(..) | Part::Shade | Part::Panel => return None,
+                Part::Lily(_) | Part::Sign(..) | Part::Waiting | Part::Shade | Part::Panel => return None,
             };
             Some(Node { zone: i.zone, name, role, area: i.area, focused: i.zone != Zone::None && i.zone == self.focus })
         };
@@ -730,7 +748,7 @@ impl App {
         }
         tl.opacity(1.0);
         tl.zoom(R::default(), 1.0);
-        let moving = m.end();
+        let moving = m.end() || self.waits() && motion::allowed();
         (tl.end(), moving)
     }
     fn paint_item(&self, tl: &Canvas, i: &Item, a: R) {
@@ -818,6 +836,15 @@ impl App {
                 tl.fill(a, 2.0, fade(c.ink, 0.12));
                 tl.fill(r(a.left, a.top, width * x, 4.0), 2.0, c.accent);
             }
+            Part::Waiting => {
+                tl.fill(a, 2.0, fade(c.ink, 0.12));
+                // A piece goes through the bar every 1.6 seconds, and stays in the middle without animations.
+                let piece = 80.0;
+                let way = if motion::allowed() { (self.start.elapsed().as_secs_f32() / 1.6).fract() } else { 0.5 };
+                tl.clip(Some(a));
+                tl.fill(r(a.left - piece + (width + piece) * way, a.top, piece, 4.0), 2.0, c.accent);
+                tl.clip(None);
+            }
             Part::Shade => tl.fill(a, 0.0, fade(c.base, 0.8)),
             Part::Panel => {
                 tl.fill(a, 16.0, c.surface);
@@ -848,8 +875,13 @@ mod tests {
         };
         let file =
             std::path::PathBuf::from("C:\\Users\\someone-with-a-long-name\\AppData\\Local\\Programs\\Lys\\Lys.exe");
-        let failures =
-            [Failure::DiskFull, Failure::Blocked(file.clone()), Failure::Busy(file), Failure::Other("x".into())];
+        let failures = [
+            Failure::DiskFull,
+            Failure::Engine,
+            Failure::Blocked(file.clone()),
+            Failure::Busy(file),
+            Failure::Other("x".into()),
+        ];
         for (language, _) in LOCALES {
             set_language(language);
             let root = std::env::temp_dir().join(format!("lys-setup-app-{language}-{}", std::process::id()));
@@ -878,6 +910,9 @@ mod tests {
                     (app.screen, app.not_closed, app.missed) = (screen, true, vec![Step::Links, Step::Windows]);
                     check(&app, &format!("{screen:?} {task:?}"));
                 }
+                (app.screen, app.step) = (Screen::Working, Step::Engine);
+                check(&app, "engine");
+                app.step = Step::Files;
                 app.asks_stop = true;
                 check(&app, "stop");
                 app.asks_stop = false;

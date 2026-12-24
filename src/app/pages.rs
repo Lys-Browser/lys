@@ -178,6 +178,7 @@ impl App {
                 let choice = serde_json::from_value(v["choice"].clone()).unwrap_or_default();
                 self.import(id, v["dir"].as_str().unwrap_or(""), choice);
             }
+            ("choose_default", WELCOME_URL) => crate::desktop::choose_default_browser(),
             ("finish", WELCOME_URL) => {
                 self.open_tab(HOME_URL);
                 self.close_tab(id);
@@ -443,6 +444,7 @@ impl App {
             "blockLanguages": crate::blocker::languages(),
             "usualLanguages": crate::blocker::usual_languages(&self.data.settings.language),
             "profiles": profiles::state(), "account": self.account_state(), "report": self.report(),
+            "isDefault": self.data.is_default,
             "publisher": serde_json::from_str::<serde_json::Value>(include_str!("../../legal/publisher.json")).unwrap_or_default(),
             "oldLanguage": !engine::speaks(&i18n::engine_tag(&self.data.settings.language)),
             "restart": crate::engine_files::needs_restart(&self.data.settings),

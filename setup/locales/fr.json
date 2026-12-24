@@ -70,5 +70,8 @@
   "stop_ask": "Arrêter l'installation ?",
   "stop_detail": "Ce qui a déjà été copié sera retiré.",
   "stop": "Arrêter",
-  "go_on": "Continuer"
+  "go_on": "Continuer",
+  "step_engine": "Installation de WebView2, le moteur de Microsoft. Ça peut prendre quelques minutes.",
+  "engine": "WebView2 n'a pas pu être installé",
+  "engine_detail": "Lys affiche les pages avec ce moteur de Microsoft, qui manque sur cet ordinateur. Vérifie ta connexion à Internet, puis réessaie."
 }

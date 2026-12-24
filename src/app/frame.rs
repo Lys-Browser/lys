@@ -166,9 +166,14 @@ impl App {
     }
     /// The user may come back from the settings of Windows.
     pub(super) fn check_default(&mut self) {
-        if self.asks_default() && crate::desktop::is_default_browser() {
+        let guides: Vec<u64> = self.tabs.iter().filter(|o| o.url == WELCOME_URL).map(|o| o.id).collect();
+        let asks = self.asks_default() || !self.data.is_default && !guides.is_empty();
+        if asks && crate::desktop::is_default_browser() {
             self.data.is_default = true;
             self.bars_changed();
+            for id in guides {
+                self.send(id, "is_default", true.into());
+            }
         }
     }
     /// Parts that are over the pages now.
