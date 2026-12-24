@@ -213,14 +213,38 @@ pub fn shrink(data: &[u8], width: u32) -> Result<Vec<u8>> {
         let small = wic.CreateBitmapFromSource(&small, WICBitmapCacheOnLoad)?;
         let turned = wic.CreateBitmapFlipRotator()?;
         turned.Initialize(&small, turn)?;
+        write(&wic, &turned.cast()?, &GUID_ContainerFormatJpeg)
+    }
+}
+/// Copies of an icon in these sizes, as PNG files, and the size it had. For threads that have no `Painter`.
+pub fn icons(data: &[u8], sides: &[u32]) -> Result<(u32, Vec<Vec<u8>>)> {
+    unsafe {
+        let wic: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
+        let source = SHCreateMemStream(Some(data)).ok_or_else(|| Error::from(E_FAIL))?;
+        let frame =
+            wic.CreateDecoderFromStream(&source, std::ptr::null(), WICDecodeMetadataCacheOnDemand)?.GetFrame(0)?;
+        // Without this, a transparent edge gets darker as it shrinks.
+        let picture = WICConvertBitmapSource(&GUID_WICPixelFormat32bppPBGRA, &frame)?;
+        let (mut w, mut h) = (0, 0);
+        picture.GetSize(&mut w, &mut h)?;
+        let copy = |side: u32| {
+            let small = wic.CreateBitmapScaler()?;
+            small.Initialize(&picture, side, side, WICBitmapInterpolationModeFant)?;
+            write(&wic, &WICConvertBitmapSource(&GUID_WICPixelFormat32bppBGRA, &small)?, &GUID_ContainerFormatPng)
+        };
+        Ok((w.min(h), sides.iter().map(|s| copy(*s)).collect::<Result<_>>()?))
+    }
+}
+fn write(wic: &IWICImagingFactory, picture: &IWICBitmapSource, format: &windows::core::GUID) -> Result<Vec<u8>> {
+    unsafe {
         let target = SHCreateMemStream(None).ok_or_else(|| Error::from(E_FAIL))?;
-        let encoder = wic.CreateEncoder(&GUID_ContainerFormatJpeg, std::ptr::null())?;
+        let encoder = wic.CreateEncoder(format, std::ptr::null())?;
         encoder.Initialize(&target, WICBitmapEncoderNoCache)?;
         let (mut out, mut options) = (None, None);
         encoder.CreateNewFrame(&mut out, &mut options)?;
         let out = out.ok_or_else(|| Error::from(E_FAIL))?;
         out.Initialize(options.as_ref())?;
-        out.WriteSource(&turned, std::ptr::null())?;
+        out.WriteSource(picture, std::ptr::null())?;
         out.Commit()?;
         encoder.Commit()?;
         let mut size = STATSTG::default();

@@ -19,6 +19,8 @@ pub(super) const WINDOW_BUTTONS: f32 = 138.0;
 const MIN_CONTENT: f32 = 520.0;
 /// Time between two looks at where the mouse is, in milliseconds.
 const LOOK: u32 = 120;
+/// How close to the edge of the window the mouse brings a hidden bar back.
+const EDGE: f32 = 5.0;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Part {
@@ -124,8 +126,8 @@ impl App {
         let (width, height, right) = (self.sidebar_width(), self.bar_height(), self.is_on_right());
         let shown = |part| all || self.peek.as_ref().is_some_and(|p| p.part == part);
         let fixed_height = if hide_bar { 0.0 } else { height };
-        let beside = if width > 0.0 && !hide_side { width } else { GAP };
-        let (left, end) = if right { (GAP, w - beside) } else { (beside, w - GAP) };
+        let beside = if hide_side { 0.0 } else { width };
+        let (left, end) = if right { (0.0, w - beside) } else { (beside, w) };
         let side = (width > 0.0 && (!hide_side || shown(Part::Side))).then(|| {
             let top = if hide_side { (fixed_height - 4.0).max(0.0) } else { 0.0 };
             r(if right { w - width } else { 0.0 }, top, width, h - top)
@@ -134,8 +136,13 @@ impl App {
             let from = if right || hide_side { 0.0 } else { width };
             r(from, 0.0, if right && !hide_side { end } else { w } - from, height)
         });
-        let top = fixed_height.max(GAP) + if self.strip().is_some() { NOTICE } else { 0.0 };
-        Frame { side, bar, page: R { left, top, right: end.max(left + 1.0), bottom: (h - GAP).max(top + 1.0) } }
+        // Pages touch the edges of the window, what goes over them does not.
+        let top = match self.strip() {
+            Some(_) => fixed_height.max(GAP) + NOTICE,
+            None if self.has_local_tools() => fixed_height.max(GAP),
+            None => fixed_height,
+        };
+        Frame { side, bar, page: R { left, top, right: end.max(left + 1.0), bottom: h.max(top + 1.0) } }
     }
     /// Whether the strip about the default browser is there, whatever the page.
     fn asks_default(&self) -> bool {
@@ -154,7 +161,7 @@ impl App {
     pub(super) fn strip_area(&self) -> Option<R> {
         let a = self.frame(false).page;
         let shown = self.strip().is_some() && !self.is_full();
-        shown.then(|| r(a.left, a.top - NOTICE, a.right - a.left, NOTICE - GAP))
+        shown.then(|| r(a.left + GAP, a.top - NOTICE, a.right - a.left - 2.0 * GAP, NOTICE - GAP))
     }
     /// What the strip says.
     pub(super) fn strip_text(&self) -> String {
@@ -234,7 +241,7 @@ impl App {
     }
     pub(super) fn local_bar(&self) -> Option<R> {
         let a = self.beside_aside();
-        self.has_local_tools().then(|| r(a.left, a.top, a.right - a.left, LOCAL_BAR))
+        self.has_local_tools().then(|| r(a.left + GAP, a.top, a.right - a.left - 2.0 * GAP, LOCAL_BAR))
     }
     fn beside_aside(&self) -> R {
         let a = self.frame(false).page;
@@ -288,11 +295,20 @@ impl App {
             return;
         }
         let (w, _) = self.size();
-        let at_side = if self.is_on_right() { x >= w - GAP } else { x < GAP };
-        if y < GAP && self.is_part_hidden(Part::Bar) {
+        let at_side = if self.is_on_right() { x >= w - EDGE } else { x < EDGE };
+        if y < EDGE && self.is_part_hidden(Part::Bar) {
             self.show_part(Part::Bar);
         } else if at_side && self.has_sidebar() {
             self.show_part(Part::Side);
+        }
+    }
+    /// A page keeps the mouse for itself, so the edges under it have to be watched. Only for the window in use.
+    pub fn watch_edges(&self, active: bool) {
+        let (side, bar) = self.hides();
+        if active && (side || bar) && !self.is_full() {
+            window::set_timer(self.hwnd, window::EDGE_TIMER, LOOK);
+        } else {
+            window::stop_timer(self.hwnd, window::EDGE_TIMER);
         }
     }
     /// Hides the part again once the mouse has left it and nothing in it is in use.

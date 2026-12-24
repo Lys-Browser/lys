@@ -996,5 +996,11 @@
   "news_find": "Wyszukiwanie w ustawieniach",
   "news_find_text": "Znajduje też konto i zapisane hasła oraz nie opróżnia już strony Profile",
   "news5_text": "Mała wersja, która naprawia instalowanie Lys z innej aplikacji.",
-  "news_silent": "Lys nie zawiesza się już, gdy program uruchamiający aplikacje instaluje go lub odinstalowuje bez otwierania okna"
+  "news_silent": "Lys nie zawiesza się już, gdy program uruchamiający aplikacje instaluje go lub odinstalowuje bez otwierania okna",
+  "news6_text": "Strony mają więcej miejsca, a z Lys wygodniej się korzysta, gdy karty są u góry.",
+  "news_full": "Strony bez ramki",
+  "news_full_text": "Sięgają teraz do krawędzi okna, bez marginesu i zaokrąglonych rogów",
+  "news_tab_end": "Gdy karty są u góry, otwiera się za pozostałymi",
+  "news_top_click": "Gdy okno wypełnia ekran, kliknięcie na samej górze teraz w nie trafia",
+  "news_sharp": "Ich ikona nie jest już rozmyta. Usuń zainstalowaną witrynę i dodaj ją ponownie, aby dostać nową"
 }

@@ -87,6 +87,8 @@ pub const PREVIEW_TIMER: usize = 2;
 pub const RECENT_TIMER: usize = 3;
 /// Looks at the mouse while a hidden bar is on screen.
 pub const PEEK_TIMER: usize = 4;
+/// Looks for the mouse at the edges while a bar hides.
+pub const EDGE_TIMER: usize = 5;
 
 /// Requests from a second launch, in `COPYDATASTRUCT::dwData`.
 const OPEN_URL: usize = 1;
@@ -116,6 +118,7 @@ enum Done {
     Imported(u64, Imported),
     Verified(u64, Option<bool>),
     ExtensionReceived(u64, std::result::Result<Pending, &'static str>),
+    SiteIcon(u64, String, String, Vec<Vec<u8>>),
     Notification {
         tab: u64,
         id: u64,
@@ -394,8 +397,9 @@ fn open_site(url: String) {
     let site = url.clone();
     let Some(h) = open_small(url) else { return };
     sharing::mark_window(h, &site);
-    for (size, side) in [(ICON_BIG, 32), (ICON_SMALL, 16)] {
+    for (size, side) in [(ICON_BIG, SM_CXICON), (ICON_SMALL, SM_CXSMICON)] {
         unsafe {
+            let side = GetSystemMetricsForDpi(side, GetDpiForWindow(h));
             if let Ok(icon) = LoadImageW(None, &icon, IMAGE_ICON, side, side, LR_LOADFROMFILE) {
                 SendMessageW(h, WM_SETICON, Some(WPARAM(size as usize)), Some(LPARAM(icon.0 as isize)));
             }
@@ -1205,6 +1209,7 @@ unsafe extern "system" fn hub_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
                         Done::Imported(id, v) => Event::Imported(id, v),
                         Done::Verified(id, answer) => Event::Verified(id, answer),
                         Done::ExtensionReceived(id, r) => Event::ExtensionReceived(id, r),
+                        Done::SiteIcon(id, url, name, icon) => Event::SiteIcon(id, url, name, icon),
                         Done::Picture(id, picture) => Event::PreviewTaken(id, picture),
                         Done::Feed(id, feed) => Event::FeedRead(id, feed),
                         Done::Suggested(text, list) => Event::Suggested(text, list),
@@ -1399,9 +1404,15 @@ unsafe extern "system" fn main_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> 
         match m {
             WM_ACTIVATE if wp.0 & 0xffff != 0 => {
                 FRONT.set(h);
+                with_app(h, |a| a.watch_edges(true));
                 post_to(h, Event::WindowActive);
             }
-            WM_ACTIVATE => drop(with_app(h, |a| a.hide_preview())),
+            WM_ACTIVATE => {
+                with_app(h, |a| {
+                    a.watch_edges(false);
+                    a.hide_preview();
+                });
+            }
             WM_TIMER if wp.0 == PREVIEW_TIMER => {
                 with_app(h, |a| a.preview_due());
                 return handled;
@@ -1417,6 +1428,17 @@ unsafe extern "system" fn main_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> 
                 let _ = GetCursorPos(&mut p);
                 let at = to_client(h, p.x, p.y);
                 with_app(h, |a| a.keep_peek(at));
+                return handled;
+            }
+            WM_TIMER if wp.0 == EDGE_TIMER => {
+                let mut p = POINT::default();
+                let _ = GetCursorPos(&mut p);
+                // A page that is being used with the button down keeps the mouse, as when selecting text.
+                let free = GetAsyncKeyState(VK_LBUTTON.0 as i32) >= 0;
+                if free && GetAncestor(WindowFromPoint(p), GA_ROOT) == h {
+                    let (x, y) = to_client(h, p.x, p.y);
+                    with_app(h, |a| a.look_at(x, y));
+                }
                 return handled;
             }
             WM_RELAYOUT => {
@@ -2130,6 +2152,18 @@ pub fn notification_answered(tab: u64, id: u64, clicked: bool) {
 pub fn download_extension(tab: u64, id: String, engine: String, language: String) {
     std::thread::spawn(move || done(Done::ExtensionReceived(tab, extensions::download(&id, &engine, &language))));
 }
+/// Downloads the icon of a site to install, then posts `SiteIcon`.
+pub fn get_site_icon(
+    tab: u64,
+    url: String,
+    name: String,
+    page: serde_json::Value,
+    manifest: (String, serde_json::Value),
+) {
+    std::thread::spawn(move || {
+        done(Done::SiteIcon(tab, url, name, sharing::site_icon(&page, &manifest.0, &manifest.1)))
+    });
+}
 /// Looks for what a translation still needs, or downloads it, then posts `LanguageStep`.
 pub fn get_language(tab: u64, from: String, to: String, files: Option<Vec<translate::Missing>>) {
     std::thread::spawn(move || {
@@ -2590,6 +2624,12 @@ pub fn enable(h: HWND, on: bool) {
     unsafe {
         let _ = EnableWindow(h, on);
     }
+}
+pub fn is_active(h: HWND) -> bool {
+    unsafe { GetActiveWindow() == h }
+}
+pub fn is_maximized(h: HWND) -> bool {
+    unsafe { IsZoomed(h).as_bool() }
 }
 pub fn set_timer(h: HWND, id: usize, delay: u32) {
     unsafe {

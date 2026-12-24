@@ -996,5 +996,11 @@
   "news_find": "Ayarlarda arama",
   "news_find_text": "Hesabı ve kayıtlı parolaları da bulur ve Profiller sayfasını artık boşaltmaz",
   "news5_text": "Lys'in başka bir uygulamadan yüklenmesini düzelten küçük bir sürüm.",
-  "news_silent": "Bir uygulama başlatıcısı Lys'i pencere açmadan yüklediğinde veya kaldırdığında Lys artık takılıp kalmıyor"
+  "news_silent": "Bir uygulama başlatıcısı Lys'i pencere açmadan yüklediğinde veya kaldırdığında Lys artık takılıp kalmıyor",
+  "news6_text": "Sayfalara daha çok yer var ve sekmeler üstteyken Lys'i kullanmak daha kolay.",
+  "news_full": "Çerçevesiz sayfalar",
+  "news_full_text": "Artık pencerenin kenarlarına kadar uzanıyorlar, boşluk ve yuvarlak köşe yok",
+  "news_tab_end": "Sekmeler üstteyken diğerlerinin sonunda açılır",
+  "news_top_click": "Pencere ekranı kapladığında en üste yapılan tıklama artık onlara ulaşıyor",
+  "news_sharp": "Simgeleri artık bulanık değil. Yenisini almak için yüklü bir siteyi kaldırıp yeniden ekle"
 }

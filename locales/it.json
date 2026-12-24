@@ -996,5 +996,11 @@
   "news_find": "Ricerca nelle impostazioni",
   "news_find_text": "Trova anche l'account e le password salvate, e non svuota più la pagina Profili",
   "news5_text": "Una piccola versione che corregge l'installazione di Lys da un'altra app.",
-  "news_silent": "Lys non resta più bloccato quando un launcher di app lo installa o disinstalla senza aprire una finestra"
+  "news_silent": "Lys non resta più bloccato quando un launcher di app lo installa o disinstalla senza aprire una finestra",
+  "news6_text": "Le pagine hanno più spazio e Lys è più comodo con le schede in alto.",
+  "news_full": "Pagine senza cornice",
+  "news_full_text": "Ora arrivano fino ai bordi della finestra, senza margini né angoli arrotondati",
+  "news_tab_end": "Con le schede in alto, si apre dopo le altre",
+  "news_top_click": "Quando la finestra riempie lo schermo, un clic nel punto più alto ora le raggiunge",
+  "news_sharp": "La loro icona non è più sfocata. Rimuovi un sito già installato e aggiungilo di nuovo per avere quella nuova"
 }

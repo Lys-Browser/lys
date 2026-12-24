@@ -996,5 +996,11 @@
   "news_find": "Búsqueda en los ajustes",
   "news_find_text": "También encuentra la cuenta y las contraseñas guardadas, y ya no vacía la página Perfiles",
   "news5_text": "Una versión pequeña que corrige la instalación de Lys desde otra aplicación.",
-  "news_silent": "Lys ya no se queda bloqueado cuando un lanzador de aplicaciones lo instala o desinstala sin abrir una ventana"
+  "news_silent": "Lys ya no se queda bloqueado cuando un lanzador de aplicaciones lo instala o desinstala sin abrir una ventana",
+  "news6_text": "Las páginas tienen más espacio y Lys es más cómodo con las pestañas arriba.",
+  "news_full": "Páginas sin marco",
+  "news_full_text": "Ahora llegan hasta los bordes de la ventana, sin margen ni esquinas redondeadas",
+  "news_tab_end": "Con las pestañas arriba, se abre después de las demás",
+  "news_top_click": "Cuando la ventana ocupa toda la pantalla, un clic arriba del todo ahora las alcanza",
+  "news_sharp": "Su icono ya no se ve borroso. Quita un sitio que ya tengas instalado y vuelve a añadirlo para tener el nuevo"
 }

@@ -349,7 +349,7 @@ impl App {
                     self.say("\u{E7BA}", "share_failed", vec![]);
                 }
             }
-            Tool::InstallSite => self.install_site(&url),
+            Tool::InstallSite => p.list_icons(id),
             Tool::RemoveSite => {
                 if let Some(i) = self.site_app(&url) {
                     self.remove_site(i);
@@ -667,12 +667,25 @@ impl App {
         let origin = store::origin(url);
         self.data.settings.site_apps.iter().position(|a| store::origin(&a.url) == origin)
     }
-    fn install_site(&mut self, url: &str) {
-        let url = url.split(['?', '#']).next().unwrap_or(url);
-        let icon = std::fs::read(icon_path(url)).unwrap_or_default();
+    /// The icon of a tab is too small for the taskbar, so a site is only installed once its big one is there.
+    pub(super) fn icons_listed(&mut self, id: u64, page: &str, answer: &str) {
+        let Some(o) = self.index_of(id).map(|i| &self.tabs[i]).filter(|o| o.is_site()) else { return };
+        let url = o.url.split(['?', '#']).next().unwrap_or_default().to_string();
         // The title of a page is often a sentence.
-        let name = self.active_tab().map(|o| o.name()).filter(|n| n.chars().count() <= 40);
-        match sharing::install_site(url, name.as_deref().unwrap_or(host(url)), &icon) {
+        let name = Some(o.name()).filter(|n| n.chars().count() <= 40).unwrap_or_else(|| host(&url).to_string());
+        let read = |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap_or_default();
+        let answer = read(answer);
+        let part = |key: &str| answer[key].as_str().unwrap_or_default();
+        window::get_site_icon(id, url, name, read(page), (part("url").to_string(), read(part("data"))));
+    }
+    pub(super) fn install_site(&mut self, url: &str, name: &str, mut icon: Vec<Vec<u8>>) {
+        if self.site_app(url).is_some() {
+            return;
+        }
+        if icon.is_empty() {
+            icon.extend(std::fs::read(icon_path(url)));
+        }
+        match sharing::install_site(url, name, &icon) {
             Ok(a) => {
                 self.data.settings.site_apps.push(a);
                 (self.data.dirty, self.data.changed.settings) = (true, true);
