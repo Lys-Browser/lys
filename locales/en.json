@@ -996,5 +996,11 @@
   "news_find": "Search in the settings",
   "news_find_text": "It also finds the account and the saved passwords, and no longer empties the Profiles page",
   "news5_text": "A small version that fixes installing Lys from another app.",
-  "news_silent": "Lys no longer gets stuck when an app launcher installs or uninstalls it without opening a window"
+  "news_silent": "Lys no longer gets stuck when an app launcher installs or uninstalls it without opening a window",
+  "news6_text": "Pages get more room, and Lys is easier to use with tabs on top.",
+  "news_full": "Pages without a frame",
+  "news_full_text": "They now reach the edges of the window, with no margin or rounded corners",
+  "news_tab_end": "With tabs on top, it opens after the others",
+  "news_top_click": "When the window fills the screen, a click at the very top now reaches them",
+  "news_sharp": "Their icon is no longer blurry. Remove a site you already installed and add it again to get the new one"
 }

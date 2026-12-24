@@ -6,9 +6,12 @@ impl App {
         let id = self.data.next_id;
         self.data.next_id += 1;
         let o = Tab::new(SavedTab { id, url: url.into(), space: self.current_space, ..Default::default() });
-        // New tabs go to the top of the list, links open right below their opener.
+        // New tabs go to the top of the list, or to its end when it is a row. Links open right after their opener.
         let i = match after.and_then(|a| self.index_of(a)) {
             Some(i) if !self.tabs[i].pinned && !self.tabs[i].kept => i + 1,
+            None if self.tabs_on_top() => {
+                self.tabs.iter().rposition(|o| self.is_listed(o) && !o.kept).map_or(self.tabs.len(), |i| i + 1)
+            }
             _ => self.tabs.iter().position(|o| self.is_listed(o) && !o.kept).unwrap_or(self.tabs.len()),
         };
         self.tabs.insert(i, o);

@@ -71,7 +71,10 @@ use windows::Win32::{
     Foundation::{HWND, RECT},
     Graphics::{
         Direct2D::{Common::D2D1_COLOR_F, ID2D1Bitmap},
-        Gdi::{CombineRgn, CreateRoundRectRgn, DeleteObject, HRGN, InvalidateRect, RGN_AND, RGN_OR, SetWindowRgn},
+        Gdi::{
+            CombineRgn, CreateRectRgn, CreateRoundRectRgn, DeleteObject, HRGN, InvalidateRect, RGN_AND, RGN_OR,
+            SetWindowRgn,
+        },
     },
     UI::{Input::KeyboardAndMouse::SetFocus, WindowsAndMessaging::*},
 };
@@ -341,6 +344,10 @@ pub enum Event {
     /// The question about removing an extension was closed.
     RemovalClosed,
     ExtensionReceived(u64, Result<Pending, &'static str>),
+    /// What the page of a site to install says about its icons, and what its manifest says.
+    IconsListed(u64, String, String),
+    /// Address, name and icon of a site to install.
+    SiteIcon(u64, String, String, Vec<Vec<u8>>),
     PanelWindow(u64, i64),
     PanelMessage(u64, String),
     PanelDismissed,
@@ -477,6 +484,8 @@ impl Event {
             | Event::ThemesShown(id, _)
             | Event::ExtensionUnwanted(id, _)
             | Event::ExtensionReceived(id, _)
+            | Event::IconsListed(id, ..)
+            | Event::SiteIcon(id, ..)
             | Event::PanelWindow(id, _)
             | Event::PanelMessage(id, _)
             | Event::PermissionRequested(id, _)
@@ -1635,6 +1644,8 @@ impl App {
             Event::ExtensionsRead(_, v) => self.extensions_read(v),
             Event::ExtensionFailed(id) => self.extension_failed(id),
             Event::ExtensionReceived(_, r) => self.extension_received(r),
+            Event::IconsListed(id, page, answer) => self.icons_listed(id, &page, &answer),
+            Event::SiteIcon(_, url, name, icon) => self.install_site(&url, &name, icon),
             Event::PanelWindow(id, window) => self.panel_window(id, window),
             Event::PanelMessage(id, m) => self.panel_message(id, &m),
             Event::PanelDismissed if !window::is_foreground(self.panel_hwnd) => self.close_panel(),

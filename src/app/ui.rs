@@ -10,6 +10,8 @@ use super::{
 use crate::{colors, extensions};
 
 const ROW: f32 = 38.0;
+/// What is left empty over the buttons of the first row.
+const TOP_SPACE: f32 = 6.0;
 /// Extension buttons in the toolbar. The others are in a menu.
 const EXTENSION_BUTTONS: usize = 5;
 /// Icon, name and action of the buttons over a site of this computer.
@@ -104,7 +106,8 @@ impl App {
         let show = |h: HWND, on: bool| unsafe {
             let _ = ShowWindow(h, if on { SW_SHOWNA } else { SW_HIDE });
         };
-        // Both corners are rounded by the window itself, because a page always is a rectangle.
+        let square = |a: RECT| unsafe { CreateRectRgn(a.left, a.top, a.right, a.bottom) };
+        // The window of a preview rounds its corners itself, because a page always is a rectangle.
         let round =
             |a: RECT| unsafe { CreateRoundRectRgn(a.left, a.top, a.right + 1, a.bottom + 1, px(16.0), px(16.0)) };
         let a = self.area();
@@ -120,7 +123,7 @@ impl App {
                     bottom: o.bottom - origin.top,
                 };
                 unsafe {
-                    let shape = round(left);
+                    let shape = square(left);
                     CombineRgn(Some(region), Some(region), Some(shape), RGN_AND);
                     let _ = DeleteObject(shape.into());
                 }
@@ -137,7 +140,7 @@ impl App {
                 right: (pane.right - origin.left).max(1),
                 bottom: (pane.bottom - origin.top).max(1),
             };
-            let shape = round(bounds);
+            let shape = square(bounds);
             match region {
                 Some(all) => unsafe {
                     CombineRgn(Some(all), Some(all), Some(shape), RGN_OR);
@@ -165,7 +168,7 @@ impl App {
         let aside = self.aside_page().filter(|_| !self.is_full());
         if let (Some(a), Some(p)) = (aside, self.aside().and_then(Tab::page)) {
             let (right, bottom) = place(self.aside_hwnd, a, false);
-            let shape = round(RECT { left: 0, top: -px(16.0), right, bottom });
+            let shape = square(RECT { left: 0, top: 0, right, bottom });
             uncovered(shape, a);
             unsafe {
                 SetWindowRgn(self.aside_hwnd, Some(shape), true);
@@ -191,6 +194,7 @@ impl App {
             }
         }
         show(self.glance_hwnd, glance.is_some());
+        self.watch_edges(window::is_active(self.hwnd));
     }
 
     pub(super) fn pinned(&self) -> impl Iterator<Item = u64> {
@@ -761,6 +765,8 @@ impl App {
         self.all_zones().into_iter().find(|x| x.0 == z).map(|x| x.1)
     }
     pub fn hit_test(&self, x: f32, y: f32) -> Zone {
+        // The top of the screen stops the mouse just over the first row, which must answer there too.
+        let y = if y < TOP_SPACE && window::is_maximized(self.hwnd) { TOP_SPACE } else { y };
         let v = self.zones();
         let covered = self.overlays().iter().any(|a| contains(a, x, y));
         let behind = |z: Zone| {
@@ -935,7 +941,7 @@ impl App {
         let panes = self.panes(self.area());
         if panes.is_empty() {
             let a = self.page_rect();
-            tl.fill(a, 8.0, c.field);
+            tl.fill(a, 0.0, c.field);
             if self.is_locked() {
                 let (middle, width) = ((a.top + a.bottom) / 2.0, a.right - a.left);
                 let x = (a.left + a.right) / 2.0;
@@ -959,18 +965,18 @@ impl App {
         for (id, a) in &panes {
             let (a, active) = (*a, *id == self.active);
             if active && panes.len() > 1 {
-                tl.outline(grown(a, 3.0), 10.0, 2.0, c.accent);
+                tl.outline(grown(a, 3.0), 0.0, 2.0, c.accent);
             }
             let Some(o) = self.index_of(*id).map(|i| &self.tabs[i]).filter(|o| o.page.is_none()) else { continue };
-            tl.fill(a, 8.0, c.field);
+            tl.fill(a, 0.0, c.field);
             if o.is_home() {
                 let (x, y, width) = ((a.left + a.right) / 2.0, home_top(a), a.right - a.left);
                 if let Some(b) = &picture {
-                    tl.cover(b, a, 8.0);
+                    tl.cover(b, a, 0.0);
                     // Keeps the names readable on a bright picture.
-                    tl.fill(a, 8.0, D2D1_COLOR_F { a: 0.38, ..Default::default() });
+                    tl.fill(a, 0.0, D2D1_COLOR_F { a: 0.38, ..Default::default() });
                 } else if let Some(color) = self.home_color() {
-                    tl.fill(a, 8.0, color);
+                    tl.fill(a, 0.0, color);
                 }
                 d.logo(tl, x - 37.0, y, 74.0, home.accent);
                 if self.private && active && y + 260.0 < a.bottom {
@@ -984,7 +990,7 @@ impl App {
         }
 
         if let (Some(a), Some(o)) = (self.aside_rect().filter(|_| !self.is_full()), self.aside()) {
-            tl.fill(a, 8.0, c.field);
+            tl.fill(a, 0.0, c.field);
             let room = (a.right - a.left - 140.0).max(1.0);
             tl.text(&o.name(), r(a.left + 14.0, a.top, room, ASIDE_HEAD), &d.bold, c.ink);
         }

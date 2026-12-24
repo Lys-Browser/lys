@@ -139,8 +139,8 @@ fn look() -> Result<Found, ()> {
         .and_then(|_| fs::write(dir.join(NOTE), text));
     written.map(|_| Found::Ready(note.version)).map_err(|_| ())
 }
-/// Downloads a file. GitHub sends its files from another address.
-fn get(url: &str) -> Result<Vec<u8>, ()> {
+/// Downloads a file, without cookies. GitHub sends its files from another address.
+pub fn get(url: &str) -> Result<Vec<u8>, ()> {
     let sent = || -> windows::core::Result<(i32, Vec<u8>)> {
         let filter = HttpBaseProtocolFilter::new()?;
         filter.SetAllowUI(false)?;

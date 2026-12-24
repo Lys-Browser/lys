@@ -996,5 +996,11 @@
   "news_find": "Suche in den Einstellungen",
   "news_find_text": "Sie findet auch das Konto und die gespeicherten Passwörter und leert die Seite Profile nicht mehr",
   "news5_text": "Eine kleine Version, die die Installation von Lys aus einer anderen App korrigiert.",
-  "news_silent": "Lys bleibt nicht mehr hängen, wenn ein App-Launcher es ohne Fenster installiert oder deinstalliert"
+  "news_silent": "Lys bleibt nicht mehr hängen, wenn ein App-Launcher es ohne Fenster installiert oder deinstalliert",
+  "news6_text": "Die Seiten haben mehr Platz, und Lys lässt sich mit Tabs oben leichter bedienen.",
+  "news_full": "Seiten ohne Rahmen",
+  "news_full_text": "Sie reichen jetzt bis an den Rand des Fensters, ohne Abstand und runde Ecken",
+  "news_tab_end": "Mit Tabs oben öffnet er sich hinter den anderen",
+  "news_top_click": "Füllt das Fenster den Bildschirm, trifft ein Klick ganz oben sie jetzt auch",
+  "news_sharp": "Ihr Symbol ist nicht mehr unscharf. Entferne eine schon installierte Website und füge sie neu hinzu, um das neue zu bekommen"
 }

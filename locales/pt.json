@@ -996,5 +996,11 @@
   "news_find": "Busca nas configurações",
   "news_find_text": "Ela também encontra a conta e as senhas salvas, e não esvazia mais a página Perfis",
   "news5_text": "Uma pequena versão que corrige a instalação do Lys a partir de outro aplicativo.",
-  "news_silent": "O Lys não trava mais quando um iniciador de aplicativos o instala ou desinstala sem abrir uma janela"
+  "news_silent": "O Lys não trava mais quando um iniciador de aplicativos o instala ou desinstala sem abrir uma janela",
+  "news6_text": "As páginas têm mais espaço, e o Lys ficou mais fácil de usar com as abas no topo.",
+  "news_full": "Páginas sem moldura",
+  "news_full_text": "Agora elas vão até as bordas da janela, sem margem nem cantos arredondados",
+  "news_tab_end": "Com as abas no topo, ela abre depois das outras",
+  "news_top_click": "Quando a janela ocupa a tela toda, um clique bem no topo agora chega até elas",
+  "news_sharp": "O ícone deles não fica mais borrado. Remova um site já instalado e adicione de novo para ter o novo"
 }

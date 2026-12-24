@@ -1439,6 +1439,20 @@ impl Page {
             let _ = self.web.CallDevToolsProtocolMethod(w!("Page.getNavigationHistory"), w!("{}"), &done);
         }
     }
+    /// Posts `IconsListed` with the icons that the page and its manifest offer.
+    pub fn list_icons(&self, id: u64) {
+        let web = self.web.clone();
+        let done = ExecuteScriptCompletedHandler::create(Box::new(move |_, page| {
+            let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |_, answer| {
+                post(Event::IconsListed(id, page.clone(), answer));
+                Ok(())
+            }));
+            unsafe { web.CallDevToolsProtocolMethod(w!("Page.getAppManifest"), w!("{}"), &done) }
+        }));
+        unsafe {
+            let _ = self.web.ExecuteScript(&HSTRING::from(crate::sharing::LIST_ICONS), &done);
+        }
+    }
     /// Posts `PanelWindow` with the number that extensions know this page by.
     pub fn read_window(&self, panel: u64) {
         let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |_, json| {

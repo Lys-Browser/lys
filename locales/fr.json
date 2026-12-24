@@ -996,5 +996,11 @@
   "news_find": "Recherche dans les réglages",
   "news_find_text": "Elle trouve aussi le compte et les mots de passe enregistrés, et ne vide plus la page Profils",
   "news5_text": "Une petite version qui corrige l'installation de Lys depuis une autre application.",
-  "news_silent": "Lys ne reste plus bloqué quand un lanceur d'applications l'installe ou le désinstalle sans ouvrir de fenêtre"
+  "news_silent": "Lys ne reste plus bloqué quand un lanceur d'applications l'installe ou le désinstalle sans ouvrir de fenêtre",
+  "news6_text": "Les pages ont plus de place, et Lys est plus agréable avec les onglets en haut.",
+  "news_full": "Pages sans contour",
+  "news_full_text": "Elles vont maintenant jusqu'aux bords de la fenêtre, sans marge ni coins arrondis",
+  "news_tab_end": "Avec les onglets en haut, il s'ouvre après les autres",
+  "news_top_click": "Quand la fenêtre remplit l'écran, un clic tout en haut les atteint maintenant",
+  "news_sharp": "Leur icône n'est plus floue. Enlève un site déjà installé puis remets-le pour avoir la nouvelle"
 }
