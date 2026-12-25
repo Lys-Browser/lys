@@ -131,7 +131,7 @@ pub struct HttpsOnly {
     pub allowed: HashSet<String>,
 }
 thread_local!(pub static HTTPS_ONLY: RefCell<HttpsOnly> = RefCell::default());
-// Address of the server whose shared links Lys opens itself, empty without an account.
+// Server of the account, whose shared links Lys opens itself like those of `account::SERVER`. Empty without an account.
 thread_local!(pub static SHARE_SERVER: RefCell<String> = RefCell::default());
 thread_local! {
     /// The user picks the place of each download.
@@ -681,11 +681,15 @@ impl Page {
                 &NavigationStartingEventHandler::create(Box::new(move |w, g| {
                     if let Some(g) = g {
                         let url = read_string(|p| g.Uri(p));
-                        let shared = SHARE_SERVER.with_borrow(|s| !s.is_empty() && url.starts_with(&format!("{s}/s/")));
+                        let page = w.as_ref().map(|w| read_string(|p| w.Source(p))).unwrap_or_default();
+                        let shared = crate::account::parse_share(&url).is_some_and(|(server, share, _)| {
+                            let known = server == crate::account::SERVER || SHARE_SERVER.with_borrow(|s| *s == server);
+                            known && crate::account::is_share_page(&page, &server, &share)
+                        });
                         let mut asked = windows::core::BOOL::default();
                         g.IsUserInitiated(&mut asked)?;
-                        // A page cannot add tabs by itself: the user has to click.
-                        if shared && asked.as_bool() && crate::account::parse_share(&url).is_some() {
+                        // Only the button of the page of the link adds its tabs, and the user has to click it.
+                        if shared && asked.as_bool() {
                             g.SetCancel(true)?;
                             post(Event::SharedLink(id, url));
                             return Ok(());
