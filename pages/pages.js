@@ -56,6 +56,22 @@ document.documentElement.lang=lang;
 /* The style only uses the start and the end of the line, so it follows. */
 if(rtl)document.documentElement.dir='rtl';
 
+/* A long title gets smaller, so that no word is cut in two. */
+function fit(h){
+  h.style.fontSize='';
+  h.style.whiteSpace='nowrap';
+  const css=getComputedStyle(h),size=parseFloat(css.fontSize),room=h.clientWidth-parseFloat(css.paddingInlineStart);
+  const text=h.firstChild,word=document.createRange();
+  const widths=[...text.data.matchAll(/\S+/g)].map(m=>{
+    word.setStart(text,m.index);
+    word.setEnd(text,m.index+m[0].length);
+    return word.getBoundingClientRect().width;
+  });
+  const most=Math.max(...widths);
+  h.style.whiteSpace='';
+  if(room>0&&most>room)h.style.fontSize=Math.floor(size*room/most*10)/10+'px';
+}
+
 /* Frame */
 function frame(title,placeholder){
   document.title=title;
@@ -68,6 +84,9 @@ function frame(title,placeholder){
     el('main',{id:'content'},
       el('div',{class:'top'},el('label',{class:'search'},icon('\uE721'),search,clear),el('div',{class:'actions',id:'tools'})),
       el('div',{id:'intro'}),el('div',{id:'list'}))));
+  const name=document.querySelector('aside h1');
+  fit(name);
+  addEventListener('resize',()=>fit(name));
   addEventListener('keydown',e=>{
     if(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();search.focus();search.select()}
     else if(e.key==='Escape'&&document.activeElement===search&&search.value)clear.click();
