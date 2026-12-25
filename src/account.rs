@@ -16,7 +16,7 @@ use windows::{
 
 pub const FILE: &str = "account.json";
 /// Where accounts are. While it is empty, accounts are closed.
-pub const SERVER: &str = "";
+pub const SERVER: &str = "https://sync.lysbrowser.com";
 pub const MIN_PASSWORD: usize = 10;
 /// How long a shared link works.
 const SHARE_DAYS: u32 = 30;

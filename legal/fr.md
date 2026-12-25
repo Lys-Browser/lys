@@ -52,6 +52,7 @@ Ces données servent uniquement à faire marcher le compte que tu as demandé. E
 - Un lien partagé marche 30 jours, sauf si tu le supprimes avant. Toute personne qui a le lien complet peut voir ce qu'il contient.
 - Un ordinateur qui ne sert pas pendant un an est déconnecté du compte.
 - Supprimer le compte efface tout de suite tout ce qu'il a sur le serveur. Tes données restent sur tes ordinateurs.
+- Le serveur fait une copie de sa base chaque nuit et la garde 14 jours, pour réparer une panne. Ce que tu supprimes disparaît de ces copies au bout de 14 jours.
 
 ## Ce qui sort de ton ordinateur
 

@@ -1002,5 +1002,10 @@
   "news_full_text": "Ahora llegan hasta los bordes de la ventana, sin margen ni esquinas redondeadas",
   "news_tab_end": "Con las pestañas arriba, se abre después de las demás",
   "news_top_click": "Cuando la ventana ocupa toda la pantalla, un clic arriba del todo ahora las alcanza",
-  "news_sharp": "Su icono ya no se ve borroso. Quita un sitio que ya tengas instalado y vuelve a añadirlo para tener el nuevo"
+  "news_sharp": "Su icono ya no se ve borroso. Quita un sitio que ya tengas instalado y vuelve a añadirlo para tener el nuevo",
+  "news7_text": "Las cuentas ya están abiertas. Crea la tuya en los ajustes para tener tus favoritos, tu historial, tus espacios y tus ajustes en tus otros ordenadores.",
+  "news7_text2": "La cuenta es gratuita y opcional, y no se pide ninguna dirección de correo. Todo se cifra antes de salir: nadie más que tú puede leerlo.",
+  "news_shared_open": "«Abrir en Lys» ahora funciona incluso sin cuenta",
+  "news_titles": "Títulos de las páginas",
+  "news_titles_text": "Un título largo se hace más pequeño en lugar de cortarse en mitad de una palabra"
 }
