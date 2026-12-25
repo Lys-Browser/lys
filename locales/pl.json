@@ -1002,5 +1002,10 @@
   "news_full_text": "Sięgają teraz do krawędzi okna, bez marginesu i zaokrąglonych rogów",
   "news_tab_end": "Gdy karty są u góry, otwiera się za pozostałymi",
   "news_top_click": "Gdy okno wypełnia ekran, kliknięcie na samej górze teraz w nie trafia",
-  "news_sharp": "Ich ikona nie jest już rozmyta. Usuń zainstalowaną witrynę i dodaj ją ponownie, aby dostać nową"
+  "news_sharp": "Ich ikona nie jest już rozmyta. Usuń zainstalowaną witrynę i dodaj ją ponownie, aby dostać nową",
+  "news7_text": "Konta są już dostępne. Utwórz swoje w ustawieniach, aby mieć ulubione, historię, przestrzenie i ustawienia na innych komputerach.",
+  "news7_text2": "Konto jest bezpłatne i nieobowiązkowe, a adres e-mail nie jest wymagany. Wszystko jest szyfrowane przed wysłaniem: nikt poza tobą nie może tego odczytać.",
+  "news_shared_open": "„Otwórz w Lys” działa teraz także bez konta",
+  "news_titles": "Tytuły stron",
+  "news_titles_text": "Długi tytuł zmniejsza się, zamiast być ucinany w środku słowa"
 }

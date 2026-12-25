@@ -1002,5 +1002,10 @@
   "news_full_text": "They now reach the edges of the window, with no margin or rounded corners",
   "news_tab_end": "With tabs on top, it opens after the others",
   "news_top_click": "When the window fills the screen, a click at the very top now reaches them",
-  "news_sharp": "Their icon is no longer blurry. Remove a site you already installed and add it again to get the new one"
+  "news_sharp": "Their icon is no longer blurry. Remove a site you already installed and add it again to get the new one",
+  "news7_text": "Accounts are open. Create yours in the settings to find your favorites, history, spaces and settings on your other computers.",
+  "news7_text2": "The account is free and optional, and no e-mail address is asked for. Everything is encrypted before it leaves: nobody but you can read it.",
+  "news_shared_open": "“Open in Lys” now works even without an account",
+  "news_titles": "Page titles",
+  "news_titles_text": "A long title gets smaller instead of being cut in the middle of a word"
 }

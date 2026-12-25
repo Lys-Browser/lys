@@ -1002,5 +1002,10 @@
   "news_full_text": "Elles vont maintenant jusqu'aux bords de la fenêtre, sans marge ni coins arrondis",
   "news_tab_end": "Avec les onglets en haut, il s'ouvre après les autres",
   "news_top_click": "Quand la fenêtre remplit l'écran, un clic tout en haut les atteint maintenant",
-  "news_sharp": "Leur icône n'est plus floue. Enlève un site déjà installé puis remets-le pour avoir la nouvelle"
+  "news_sharp": "Leur icône n'est plus floue. Enlève un site déjà installé puis remets-le pour avoir la nouvelle",
+  "news7_text": "Les comptes sont ouverts. Crée le tien dans les réglages pour retrouver tes favoris, ton historique, tes espaces et tes réglages sur tes autres ordinateurs.",
+  "news7_text2": "Le compte est gratuit et facultatif, et aucune adresse e-mail n'est demandée. Tout est chiffré avant de partir : personne d'autre que toi ne peut le lire.",
+  "news_shared_open": "« Ouvrir dans Lys » marche maintenant même sans compte",
+  "news_titles": "Titres des pages",
+  "news_titles_text": "Un long titre rétrécit au lieu d'être coupé au milieu d'un mot"
 }

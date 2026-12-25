@@ -1002,5 +1002,10 @@
   "news_full_text": "Ora arrivano fino ai bordi della finestra, senza margini né angoli arrotondati",
   "news_tab_end": "Con le schede in alto, si apre dopo le altre",
   "news_top_click": "Quando la finestra riempie lo schermo, un clic nel punto più alto ora le raggiunge",
-  "news_sharp": "La loro icona non è più sfocata. Rimuovi un sito già installato e aggiungilo di nuovo per avere quella nuova"
+  "news_sharp": "La loro icona non è più sfocata. Rimuovi un sito già installato e aggiungilo di nuovo per avere quella nuova",
+  "news7_text": "Gli account sono aperti. Crea il tuo nelle impostazioni per ritrovare preferiti, cronologia, spazi e impostazioni sugli altri tuoi computer.",
+  "news7_text2": "L'account è gratuito e facoltativo, e non viene chiesto nessun indirizzo e-mail. Tutto viene cifrato prima di partire: nessuno tranne te può leggerlo.",
+  "news_shared_open": "«Apri in Lys» ora funziona anche senza account",
+  "news_titles": "Titoli delle pagine",
+  "news_titles_text": "Un titolo lungo si rimpicciolisce invece di essere tagliato a metà di una parola"
 }

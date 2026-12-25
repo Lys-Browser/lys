@@ -1002,5 +1002,10 @@
   "news_full_text": "Artık pencerenin kenarlarına kadar uzanıyorlar, boşluk ve yuvarlak köşe yok",
   "news_tab_end": "Sekmeler üstteyken diğerlerinin sonunda açılır",
   "news_top_click": "Pencere ekranı kapladığında en üste yapılan tıklama artık onlara ulaşıyor",
-  "news_sharp": "Simgeleri artık bulanık değil. Yenisini almak için yüklü bir siteyi kaldırıp yeniden ekle"
+  "news_sharp": "Simgeleri artık bulanık değil. Yenisini almak için yüklü bir siteyi kaldırıp yeniden ekle",
+  "news7_text": "Hesaplar açıldı. Favorilerini, geçmişini, alanlarını ve ayarlarını diğer bilgisayarlarında bulmak için ayarlardan kendi hesabını oluştur.",
+  "news7_text2": "Hesap ücretsiz ve isteğe bağlı, e-posta adresi de istenmez. Her şey gönderilmeden önce şifrelenir: senden başka kimse okuyamaz.",
+  "news_shared_open": "“Lys’te aç” artık hesapsız da çalışıyor",
+  "news_titles": "Sayfa başlıkları",
+  "news_titles_text": "Uzun bir başlık kelimenin ortasından bölünmek yerine küçülür"
 }

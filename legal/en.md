@@ -52,6 +52,7 @@ This data is only used to run the account you asked for. It is neither sold nor 
 - A shared link works for 30 days, unless you delete it sooner. Anyone who has the full link can see what it contains.
 - A computer that is not used for a year is signed out of the account.
 - Deleting the account erases everything it has on the server at once. Your data stays on your computers.
+- The server makes a copy of its database every night and keeps it for 14 days, to repair a failure. What you delete is gone from these copies after 14 days.
 
 ## What leaves your computer
 
