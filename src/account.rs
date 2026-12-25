@@ -284,6 +284,11 @@ pub fn parse_share(url: &str) -> Option<(String, String, [u8; 32])> {
     let key = decode(key)?.try_into().ok()?;
     (fine && clean_server(server).as_deref() == Some(server)).then(|| (server.into(), id.into(), key))
 }
+/// Whether `page` is the one that shows this shared link. Any other site could ask Lys to add tabs.
+pub fn is_share_page(page: &str, server: &str, id: &str) -> bool {
+    let page = page.split('#').next().unwrap_or_default();
+    page.strip_suffix("/add").unwrap_or(page) == format!("{server}/s/{id}")
+}
 pub fn read_share(server: &str, id: &str, key: &[u8; 32]) -> Answer<Value> {
     let v = call("GET", &format!("{server}/v1/shares/{id}"), None, Value::Null)?;
     let text = made(bytes(&v["data"]).and_then(|d| crypto::open(key, b"share", &d)))?;
@@ -338,6 +343,11 @@ mod tests {
             ["https://a.com/s/x#", "https://a.com/s/x/add#abc", "https://a.com/s/x/y/add#", "http://a.com/s/x/add#"]
         {
             assert_eq!(parse_share(&format!("{x}{key}")).filter(|_| !x.ends_with("abc")), None, "{x}");
+        }
+        let shows = |page: &str| is_share_page(page, "https://a.com", "x");
+        assert!(shows("https://a.com/s/x#key") && shows("https://a.com/s/x/add#key"));
+        for x in ["", "https://b.com/s/x#key", "https://a.com/s/xy#key", "https://b.com/#https://a.com/s/x"] {
+            assert!(!shows(x), "{x}");
         }
     }
 }
