@@ -1025,5 +1025,10 @@
   "count_no": "Recusar",
   "count_more": "Saiba mais",
   "account_admin": "Painel de administração",
-  "account_admin_hint": "Os números do Lys, para quem cuida dele"
+  "account_admin_hint": "Os números do Lys, para quem cuida dele",
+  "news8_text": "Agora você pode adicionar suas próprias extensões, e a barra de endereços também está na nova aba.",
+  "news_new_tab": "Agora ela também mostra a barra de endereços, além da pesquisa no meio",
+  "news_favorites": "O menu rola quando é mais alto que a janela e mostra todos os seus favoritos",
+  "news_extensions": "Ative-o nas configurações para adicionar uma extensão de uma pasta e recarregue-a quando a modificar",
+  "news_count": "O Lys pergunta se você quer ser contado entre as pessoas que o usam. Nada é enviado se você recusar ou não responder"
 }

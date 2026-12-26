@@ -1025,5 +1025,10 @@
   "count_no": "Odmawiam",
   "count_more": "Dowiedz się więcej",
   "account_admin": "Panel administratora",
-  "account_admin_hint": "Liczby Lys, dla osób, które się nim zajmują"
+  "account_admin_hint": "Liczby Lys, dla osób, które się nim zajmują",
+  "news8_text": "Możesz teraz dodawać własne rozszerzenia, a pasek adresu jest też na nowej karcie.",
+  "news_new_tab": "Teraz pokazuje też pasek adresu, oprócz wyszukiwania pośrodku",
+  "news_favorites": "Menu przewija się, gdy jest wyższe niż okno, i pokazuje wszystkie ulubione",
+  "news_extensions": "Włącz go w ustawieniach, aby dodać rozszerzenie z folderu, a po zmianach wczytaj je ponownie",
+  "news_count": "Lys pyta, czy chcesz być liczony wśród osób, które go używają. Jeśli odmówisz lub nie odpowiesz, nic nie zostanie wysłane"
 }

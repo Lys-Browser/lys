@@ -1025,5 +1025,10 @@
   "count_no": "Rechazar",
   "count_more": "Saber más",
   "account_admin": "Panel de administración",
-  "account_admin_hint": "Las cifras de Lys, para quienes se ocupan de él"
+  "account_admin_hint": "Las cifras de Lys, para quienes se ocupan de él",
+  "news8_text": "Ahora puedes añadir tus propias extensiones, y la barra de direcciones también está en la nueva pestaña.",
+  "news_new_tab": "Ahora también muestra la barra de direcciones, además de la búsqueda en el centro",
+  "news_favorites": "El menú se desplaza cuando es más alto que la ventana y muestra todos tus favoritos",
+  "news_extensions": "Actívalo en los ajustes para añadir una extensión desde una carpeta y recárgala cuando la modifiques",
+  "news_count": "Lys te pregunta si quieres que te cuente entre quienes lo usan. No se envía nada si te niegas o no respondes"
 }

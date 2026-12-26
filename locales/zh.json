@@ -1025,5 +1025,10 @@
   "count_no": "拒绝",
   "count_more": "了解更多",
   "account_admin": "管理面板",
-  "account_admin_hint": "Lys 的数据，供负责它的人查看"
+  "account_admin_hint": "Lys 的数据，供负责它的人查看",
+  "news8_text": "现在可以添加你自己的扩展程序，新建标签页上也有地址栏了。",
+  "news_new_tab": "除了中间的搜索框，现在也会显示地址栏",
+  "news_favorites": "菜单比窗口高时可以滚动，并显示所有收藏",
+  "news_extensions": "在设置中开启后，可从文件夹添加扩展程序，修改后重新加载即可",
+  "news_count": "Lys 会询问你是否愿意被计入用户数。拒绝或不回答时不会发送任何内容"
 }

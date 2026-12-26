@@ -1025,5 +1025,10 @@
   "count_no": "Rifiuta",
   "count_more": "Scopri di più",
   "account_admin": "Pannello di amministrazione",
-  "account_admin_hint": "I numeri di Lys, per chi se ne occupa"
+  "account_admin_hint": "I numeri di Lys, per chi se ne occupa",
+  "news8_text": "Ora puoi aggiungere le tue estensioni, e la barra degli indirizzi è anche nella nuova scheda.",
+  "news_new_tab": "Ora mostra anche la barra degli indirizzi, oltre alla ricerca al centro",
+  "news_favorites": "Il menu scorre quando è più alto della finestra e mostra tutti i tuoi preferiti",
+  "news_extensions": "Attivala nelle impostazioni per aggiungere un'estensione da una cartella, poi ricaricala quando la modifichi",
+  "news_count": "Lys ti chiede se vuoi essere contato tra chi lo usa. Se rifiuti o non rispondi, non viene inviato nulla"
 }
