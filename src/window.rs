@@ -82,6 +82,7 @@ const WM_PICK_PICTURE: u32 = WM_APP + 30;
 const WM_ASK_DOWNLOAD: u32 = WM_APP + 31;
 /// Closes the window, or all of them with a first parameter, without asking about the downloads.
 const WM_LEAVE: u32 = WM_APP + 32;
+const WM_PICK_EXTENSION: u32 = WM_APP + 33;
 /// Timers of a main window.
 pub const PREVIEW_TIMER: usize = 2;
 pub const RECENT_TIMER: usize = 3;
@@ -118,6 +119,7 @@ enum Done {
     Imported(u64, Imported),
     Verified(u64, Option<bool>),
     ExtensionReceived(u64, std::result::Result<Pending, &'static str>),
+    ExtensionLoaded(u64, std::result::Result<Pending, &'static str>),
     SiteIcon(u64, String, String, Vec<Vec<u8>>),
     Notification {
         tab: u64,
@@ -1214,6 +1216,7 @@ unsafe extern "system" fn hub_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
                         Done::Imported(id, v) => Event::Imported(id, v),
                         Done::Verified(id, answer) => Event::Verified(id, answer),
                         Done::ExtensionReceived(id, r) => Event::ExtensionReceived(id, r),
+                        Done::ExtensionLoaded(id, r) => Event::ExtensionLoaded(id, r),
                         Done::SiteIcon(id, url, name, icon) => Event::SiteIcon(id, url, name, icon),
                         Done::Picture(id, picture) => Event::PreviewTaken(id, picture),
                         Done::Feed(id, feed) => Event::FeedRead(id, feed),
@@ -1461,6 +1464,13 @@ unsafe extern "system" fn main_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> 
                 // The dialog runs its own message loop, so `App` must not be borrowed here.
                 if let Ok(path) = folder_dialog(h) {
                     post_to(h, Event::FolderPicked(path));
+                }
+                return handled;
+            }
+            WM_PICK_EXTENSION => {
+                let test = std::env::var("LYS_TEST_EXTENSION").ok().filter(|_| cfg!(debug_assertions));
+                if let Some(path) = test.or_else(|| folder_dialog(h).ok()) {
+                    post_to(h, Event::ExtensionPicked(path));
                 }
                 return handled;
             }
@@ -1964,6 +1974,11 @@ unsafe extern "system" fn popover_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) 
                 post_to(h, Event::PopoverMouse(mouse_pos(h, lp), m == WM_LBUTTONUP));
                 return handled;
             }
+            WM_MOUSEWHEEL => {
+                let (x, y) = point(lp);
+                post_to(h, Event::PopoverWheel(to_client(h, x, y), (wp.0 >> 16) as i16 as f32 * 0.64));
+                return handled;
+            }
             _ => {}
         }
         DefWindowProcW(h, m, wp, lp)
@@ -1974,11 +1989,6 @@ unsafe extern "system" fn edit_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> 
     unsafe {
         match (m, wp.0) {
             (WM_KEYDOWN, 9 | 13 | 27 | 38 | 40) => {
-            WM_MOUSEWHEEL => {
-                let (x, y) = point(lp);
-                post_to(h, Event::PopoverWheel(to_client(h, x, y), (wp.0 >> 16) as i16 as f32 * 0.64));
-                return handled;
-            }
                 post_to(h, Event::BarKey(wp.0 as u16));
                 return LRESULT(0);
             }
@@ -2168,6 +2178,12 @@ pub fn notification_answered(tab: u64, id: u64, clicked: bool) {
 /// Downloads an extension on its own thread, then posts `ExtensionReceived`.
 pub fn download_extension(tab: u64, id: String, engine: String, language: String) {
     std::thread::spawn(move || done(Done::ExtensionReceived(tab, extensions::download(&id, &engine, &language))));
+}
+/// Copies the extension in this folder, then posts `ExtensionLoaded`.
+pub fn load_extension(tab: u64, folder: String, language: String) {
+    std::thread::spawn(move || {
+        done(Done::ExtensionLoaded(tab, extensions::take_folder(std::path::Path::new(&folder), &language)))
+    });
 }
 /// Downloads the icon of a site to install, then posts `SiteIcon`.
 pub fn get_site_icon(
@@ -2382,6 +2398,10 @@ fn save_dialog(owner: HWND, usual: &std::path::Path) -> Result<String> {
 /// Posts `FolderPicked` once the user has chosen.
 pub fn pick_folder(h: HWND) {
     post_message(h, WM_PICK_FOLDER);
+}
+/// Posts `ExtensionPicked` once the user has chosen.
+pub fn pick_extension(h: HWND) {
+    post_message(h, WM_PICK_EXTENSION);
 }
 /// Posts `PasswordsPicked` once the user has chosen a file.
 pub fn pick_passwords(h: HWND) {

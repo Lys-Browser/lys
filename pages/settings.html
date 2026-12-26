@@ -103,12 +103,18 @@ function showExtensions(){
   const update=x=>x.asks&&row(fmt(T.extension_asks,x.name),x.asks.join('. '),button(T.allow,()=>send('allow_update',{id:x.id})));
   installed.replaceChildren(group(null,row(T.extension_store,T.extension_store_hint,button(T.open,()=>send('extension_store'))),
     setting('update_extensions',row(T.extension_updates,T.extension_updates_hint,toggle('update_extensions')))),
-    mine.length?group(null,...mine.flatMap(x=>[row(x.name,x.version&&T.version+' '+x.version,el('div',{class:'actions'},
+    mine.length?group(null,...mine.flatMap(x=>[row(x.name,[x.version&&T.version+' '+x.version,x.source].filter(Boolean).join('\n'),el('div',{class:'actions'},
     x.page&&x.enabled&&textLink(T.open,()=>send('open_extension',{id:x.id})),
+    x.source&&S.developer_mode&&x.enabled&&textLink(T.reload,()=>send('reload_extension',{id:x.id})),
     textLink(T.remove,()=>send('remove_extension',{id:x.id})),
     x.enabled&&round(x.pinned?'\uE735':'\uE734',x.pinned?T.extension_hide:T.extension_show,()=>send('pin_extension',{id:x.id}),x.pinned?'on':''),
-    el('input',{type:'checkbox',class:'switch',role:'switch','aria-label':x.name,checked:x.enabled,onchange:e=>send('enable_extension',{id:x.id,on:e.target.checked})}))),update(x)]))
+    el('input',{type:'checkbox',class:'switch',role:'switch','aria-label':x.name,checked:x.enabled,onchange:e=>send('enable_extension',{id:x.id,on:e.target.checked})})),{class:'own'}),update(x)]))
     :group(null,row(T.extensions_none,T.extensions_none_hint)));
+  const dev=toggle('developer_mode');
+  dev.addEventListener('change',()=>{showExtensions();installed.querySelector('.dev')?.focus()});
+  dev.classList.add('dev');
+  installed.append(group(null,resets(row(T.extension_dev,T.extension_dev_hint,dev),()=>!S.developer_mode,()=>{send('developer_mode',S.developer_mode=false);showExtensions()}),
+    S.developer_mode&&row(T.extension_load,T.extension_load_hint,button(T.extension_load_pick,()=>send('load_extension')))));
   const rest=(others||[]).filter(x=>!mine.some(y=>y.id===x.id));
   found.replaceChildren(group(null,row(T.extensions_search,T.extensions_search_hint,others?null:button(T.look_for,()=>send('find_extensions'))),
     ...others?rest.length?rest.map(x=>row(x.name,x.browser,button(T.add,e=>{e.currentTarget.disabled=true;send('add_extension',{id:x.id})}))):[row(T.extensions_found_none)]:[]));
@@ -697,7 +703,13 @@ receivers.folder=v=>{folder.textContent=D.folder=v;folderRow?.refresh()};
 receivers.permissions=showPermissions;
 receivers.extensions=v=>{mine=v;showExtensions()};
 receivers.found_extensions=v=>{others=v;showExtensions()};
-receivers.extension_failed=()=>{toast(T.extension_failed);showExtensions()};
+receivers.extension_failed=v=>{toast(T[v]||T.extension_failed,null,7000);showExtensions()};
+receivers.extension_reloaded=()=>toast(T.extension_reloaded);
+receivers.extension_loaded=v=>{
+  let kept=false;
+  const d=dialog(fmt(T.extension_load_ask,v.name),[el('p',null,T.extension_load_trust),el('ul',null,v.access.map(x=>el('li',null,x)))],T.add,()=>{kept=true;send('accept_extension')});
+  d.addEventListener('close',()=>kept||send('refuse_extension'));
+};
 receivers.logins=v=>{
   logins=v;showLogins();clearTimeout(relock);
   if(v.list&&v.hello)relock=setTimeout(()=>send('lock_logins'),v.left);

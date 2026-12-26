@@ -348,6 +348,9 @@ pub enum Event {
     /// The question about removing an extension was closed.
     RemovalClosed,
     ExtensionReceived(u64, Result<Pending, &'static str>),
+    /// Folder of an extension that the user made.
+    ExtensionPicked(String),
+    ExtensionLoaded(u64, Result<Pending, &'static str>),
     /// What the page of a site to install says about its icons, and what its manifest says.
     IconsListed(u64, String, String),
     /// Address, name and icon of a site to install.
@@ -463,10 +466,10 @@ pub enum Event {
     PopoverKey(u16),
     PopoverDismissed,
     PopoverMouse((f32, f32), bool),
+    PopoverWheel((f32, f32), f32),
 }
 impl Event {
     /// Tab that the event is about.
-    PopoverWheel((f32, f32), f32),
     fn tab(&self) -> Option<u64> {
         match self {
             Event::ControllerReady(id, _)
@@ -489,6 +492,7 @@ impl Event {
             | Event::ThemesShown(id, _)
             | Event::ExtensionUnwanted(id, _)
             | Event::ExtensionReceived(id, _)
+            | Event::ExtensionLoaded(id, _)
             | Event::IconsListed(id, ..)
             | Event::SiteIcon(id, ..)
             | Event::PanelWindow(id, _)
@@ -1014,6 +1018,8 @@ pub struct App {
     install: Option<Install>,
     /// The extension to remove, while Lys asks, and the tab of the store.
     removing: Option<(u64, String)>,
+    /// An extension of the user, while the settings ask.
+    loaded: Option<Pending>,
     /// The same, while the engine removes it.
     removed: Option<(u64, String)>,
     /// An extension was just added, so the list of them opens.
@@ -1115,6 +1121,7 @@ impl App {
             panel_closed: None,
             install: None,
             removing: None,
+            loaded: None,
             removed: None,
             just_added: false,
             offer: None,
@@ -1653,6 +1660,8 @@ impl App {
             Event::ExtensionsRead(_, v) => self.extensions_read(v),
             Event::ExtensionFailed(id) => self.extension_failed(id),
             Event::ExtensionReceived(_, r) => self.extension_received(r),
+            Event::ExtensionPicked(path) => self.load_extension(self.active, path),
+            Event::ExtensionLoaded(id, r) => self.extension_loaded(id, r),
             Event::IconsListed(id, page, answer) => self.icons_listed(id, &page, &answer),
             Event::SiteIcon(_, url, name, icon) => self.install_site(&url, &name, icon),
             Event::PanelWindow(id, window) => self.panel_window(id, window),
@@ -1820,6 +1829,7 @@ impl App {
             Event::BarMouse(x, y, clicked) => self.bar_mouse(x, y, clicked),
             Event::PopoverKey(k) => self.popover_key(k),
             Event::PopoverMouse(at, clicked) => self.popover_mouse(at, clicked),
+            Event::PopoverWheel(at, d) => self.popover_wheel(at, d),
             Event::PopoverDismissed if !window::is_foreground(self.popover_hwnd) => self.close_popover(),
             Event::PopoverDismissed => {}
         }
@@ -1829,7 +1839,6 @@ impl App {
     }
 
     fn controller_ready(&mut self, id: u64, c: Option<ICoreWebView2Controller>) {
-            Event::PopoverWheel(at, d) => self.popover_wheel(at, d),
         let (autofill, block_autoplay) = (self.data.settings.autofill, self.data.settings.block_autoplay);
         let (private, folder) = (self.private, self.data.settings.download_folder.clone());
         let (host, smartscreen) = (self.host_of(id), self.data.settings.smartscreen);

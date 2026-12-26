@@ -158,6 +158,9 @@ dialog::backdrop{background:#0000;transition:background .2s,display .2s allow-di
 dialog[open]::backdrop{background:#0007}
 @starting-style{dialog[open]{opacity:0;translate:0 14px;scale:.97}dialog[open]::backdrop{background:#0000}}
 dialog h2{font-size:18px;padding:0 0 16px}
+dialog form>ul{list-style:disc;padding-inline-start:20px;margin-top:8px}
+dialog form>ul li{display:list-item;min-height:0;padding:2px 0;border-radius:0;background:none}
+.row.own small{white-space:pre-line;overflow-wrap:anywhere}
 dialog h2::first-letter,.host h2::first-letter{text-transform:none}
 dialog form{display:grid;gap:16px}
 dialog .fields{display:grid;gap:16px}
