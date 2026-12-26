@@ -32,13 +32,14 @@ impl App {
                 if !self.active_tab().is_some_and(Tab::is_home) {
                     self.open_tab(HOME_URL);
                 }
-                self.open_bar();
+                self.open_search();
             }
             Action::NewWindow => post(Event::NewWindow(false)),
             Action::NewPrivateWindow => post(Event::NewWindow(true)),
             Action::Quit => post(Event::Quit),
             Action::FocusAddress if active == 0 => self.run(Action::NewTab),
             Action::FocusAddress => self.open_bar(),
+            Action::FocusSearch => self.open_search(),
             Action::Home => match self.home_page() {
                 Some(url) => self.navigate(url),
                 None if self.active_tab().is_some_and(|o| !o.is_app_page()) => self.show_home(active),

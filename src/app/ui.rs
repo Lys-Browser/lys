@@ -432,8 +432,7 @@ impl App {
             }
             let x = if x > from { x + 6.0 } else { x };
             let width = (end - 6.0 - x).max(80.0).min(if top { f32::MAX } else { 820.0 });
-            // A new tab has its own search field.
-            self.address_zones(v, r(x, y, width, 36.0), !self.active_tab().is_some_and(Tab::is_home));
+            self.address_zones(v, r(x, y, width, 36.0));
         }
         if self.favorites_visible() {
             let (right, y) = match (self.single_toolbar(), top) {
@@ -454,11 +453,9 @@ impl App {
         }
     }
     /// The address field and what it holds.
-    fn address_zones(&self, v: &mut Vec<(Zone, R)>, a: R, field: bool) {
+    fn address_zones(&self, v: &mut Vec<(Zone, R)>, a: R) {
         let (x, y, width) = (a.left, a.top, a.right - a.left);
-        if field {
-            v.push((Zone::Address, a));
-        }
+        v.push((Zone::Address, a));
         if !self.active_tab().is_some_and(Tab::is_site) {
             return;
         }
@@ -510,7 +507,7 @@ impl App {
         for (i, z) in after.into_iter().rev().enumerate() {
             v.push((z, r(x + inner - 36.0 - i as f32 * 38.0, y, 36.0, 36.0)));
         }
-        self.address_zones(v, r(x, y + 42.0, inner, 36.0), true);
+        self.address_zones(v, r(x, y + 42.0, inner, 36.0));
     }
     pub(super) fn enabled_extensions(&self) -> impl Iterator<Item = usize> {
         self.data.extensions.iter().enumerate().filter(|x| x.1.enabled).map(|x| x.0)

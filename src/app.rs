@@ -113,6 +113,8 @@ pub enum Action {
     NewPrivateWindow,
     Quit,
     FocusAddress,
+    /// Types in the search field of a new tab.
+    FocusSearch,
     Home,
     CloseTab(u64),
     CloseActive,
@@ -464,6 +466,7 @@ pub enum Event {
 }
 impl Event {
     /// Tab that the event is about.
+    PopoverWheel((f32, f32), f32),
     fn tab(&self) -> Option<u64> {
         match self {
             Event::ControllerReady(id, _)
@@ -1826,6 +1829,7 @@ impl App {
     }
 
     fn controller_ready(&mut self, id: u64, c: Option<ICoreWebView2Controller>) {
+            Event::PopoverWheel(at, d) => self.popover_wheel(at, d),
         let (autofill, block_autoplay) = (self.data.settings.autofill, self.data.settings.block_autoplay);
         let (private, folder) = (self.private, self.data.settings.download_folder.clone());
         let (host, smartscreen) = (self.host_of(id), self.data.settings.smartscreen);

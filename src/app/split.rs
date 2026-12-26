@@ -231,7 +231,7 @@ impl App {
         }
         let id = self.add_tab(HOME_URL, Some(self.active));
         self.split_with(id);
-        self.open_bar();
+        self.open_search();
     }
     pub(super) fn arrange_split(&mut self, layout: SplitLayout) {
         let Some(id) = self.active_split().map(|s| s.id) else { return };
