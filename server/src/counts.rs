@@ -4,6 +4,8 @@ use crate::{Answer, App, Failure, limits::Visitor};
 use axum::{Json, extract::State};
 use serde::Deserialize;
 
+/// The versions of Windows, and Linux, which sends its name in the same field.
+const SYSTEMS: [&str; 3] = ["10", "11", "linux"];
 const LANGUAGES: [&str; 13] = ["ar", "de", "en", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "tr", "zh"];
 
 #[derive(Deserialize)]
@@ -27,7 +29,7 @@ pub async fn count(State(app): State<App>, from: Visitor, Json(q): Json<Visit>) 
     if !app.limits.allow(format!("count {}", from.0), 50, 86400) {
         return Err(Failure::TOO_MANY);
     }
-    let known = LANGUAGES.contains(&q.language.as_str()) && ["10", "11"].contains(&q.windows.as_str());
+    let known = LANGUAGES.contains(&q.language.as_str()) && SYSTEMS.contains(&q.windows.as_str());
     if !known || !is_version(&q.version) {
         return Err(Failure::INVALID);
     }

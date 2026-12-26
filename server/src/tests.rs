@@ -211,12 +211,17 @@ async fn counts_computers_for_the_admins() {
         wrong[key] = json!(value);
         assert_eq!(s.ask("POST", "/v1/count", "", wrong).await.0, 400);
     }
+    let mut linux = visit(false);
+    linux["windows"] = json!("linux");
+    s.fine("POST", "/v1/count", "", linux).await;
     let after = s.fine("GET", "/v1/admin/numbers", &pass, Value::Null).await;
     let more = |key: &str| after["totals"][key].as_i64().unwrap() - before["totals"][key].as_i64().unwrap();
-    assert_eq!(["counted", "counted_day", "counted_week", "counted_month"].map(more), [1, 2, 1, 1]);
+    assert_eq!(["counted", "counted_day", "counted_week", "counted_month"].map(more), [1, 3, 1, 1]);
     let days = after["days"].as_array().unwrap();
     assert_eq!((days.len(), &days[89]["computers"]), (90, &after["totals"]["counted_day"]));
-    assert!(after["parts"].as_array().unwrap().iter().any(|x| x["value"] == "9.8.7"));
+    for value in ["9.8.7", "11", "linux"] {
+        assert!(after["parts"].as_array().unwrap().iter().any(|x| x["value"] == value), "{value}");
+    }
 
     // Losing the right closes the panel at once.
     sqlx::query(right).bind(&name).bind(false).execute(&s.1).await.unwrap();
