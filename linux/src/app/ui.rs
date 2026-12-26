@@ -255,8 +255,10 @@ impl App {
             self.local_zones(v);
         }
         if let (Some(a), Some(strip)) = (self.strip_area(), self.strip()) {
-            let width = (self.d.measure(&t(strip.button()), &self.d.bold) + 28.0).min(a.right - a.left - 80.0);
-            v.push((Zone::StripButton, r(a.right - 40.0 - width, a.top + 4.0, width, 28.0)));
+            if let Some(button) = strip.button() {
+                let width = (self.d.measure(&t(button), &self.d.bold) + 28.0).min(a.right - a.left - 80.0);
+                v.push((Zone::StripButton, r(a.right - 40.0 - width, a.top + 4.0, width, 28.0)));
+            }
             v.push((Zone::StripClose, r(a.right - 34.0, a.top + 4.0, 28.0, 28.0)));
         }
         if let Some(a) = self.count_area() {
@@ -954,14 +956,14 @@ impl App {
             tl.text(&o.name(), r(a.left + 14.0, a.top, room, ASIDE_HEAD), &d.bold, c.ink);
         }
 
-        if let (Some(a), Some(button)) =
-            (self.strip_area(), zones.iter().find(|z| z.0 == Zone::StripButton).map(|z| z.1))
-        {
+        if let Some(a) = self.strip_area() {
+            let parts = zones.iter().filter(|z| matches!(z.0, Zone::StripButton | Zone::StripClose));
+            let end = parts.map(|z| z.1.left).fold(a.right, f32::min) - 8.0;
             tl.fill(a, 8.0, c.field);
             d.logo(tl, a.left + 10.0, a.top + 9.0, 18.0, c.accent);
             let x = a.left + 36.0;
             let text = self.strip_text();
-            tl.text(&text, r(x, a.top, (button.left - x - 8.0).max(1.0), a.bottom - a.top), &d.text, c.ink);
+            tl.text(&text, r(x, a.top, (end - x).max(1.0), a.bottom - a.top), &d.text, c.ink);
         }
 
         if let Some(a) = self.count_area() {
@@ -1053,7 +1055,7 @@ impl App {
                 }
                 Zone::StripButton => {
                     tl.fill(a, 8.0, fade(c.ink, 0.12 + 0.06 * hover));
-                    tl.text(&t(self.strip().map_or("", |s| s.button())), a, &d.center, c.ink);
+                    tl.text(&t(self.strip().and_then(Strip::button).unwrap_or_default()), a, &d.center, c.ink);
                 }
                 Zone::StripClose => glyph("\u{E711}", true),
                 Zone::CountYes | Zone::CountNo => {

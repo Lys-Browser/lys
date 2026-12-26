@@ -80,13 +80,11 @@ pub fn is_open(p: &Profile) -> bool {
 /// Starts the profile, or shows its windows.
 pub fn open(folder: &str) {
     let Some(p) = list().into_iter().find(|p| p.folder == folder) else { return };
-    if let Ok(exe) = std::env::current_exe() {
-        let mut command = Command::new(exe);
-        if path(&p.folder) != store::usual_dir() {
-            command.arg("--profile").arg(path(&p.folder));
-        }
-        let _ = command.spawn();
+    let mut command = Command::new(crate::place::program());
+    if path(&p.folder) != store::usual_dir() {
+        command.arg("--profile").arg(path(&p.folder));
     }
+    let _ = command.spawn();
 }
 /// Returns `false` while the profile is in use.
 pub fn remove(folder: &str) -> bool {

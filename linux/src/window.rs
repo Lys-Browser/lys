@@ -1,7 +1,10 @@
 //! The windows of Lys and their events. Everything that `App` asks of the desktop goes through here.
 use crate::{
     accessibility, account,
-    app::{self, Action, App, BAR_HEAD, Data, Event, Kind, MenuEntry, Tab, Target, Windows, Zone, post, post_to},
+    app::{
+        self, Action, App, BAR_HEAD, Data, Event, Kind, MenuEntry, Tab, Target, UpdateStep, Windows, Zone, post,
+        post_to,
+    },
     backup,
     blocker::{self, BLOCKER},
     bus::{self, Ask},
@@ -20,7 +23,8 @@ use crate::{
     menu::{self, Item},
     notifications, pdf, place, sharing, shortcuts,
     store::{self, SavedWindow, SearchEngine, Session},
-    sync, translate, updates,
+    sync, translate,
+    updates::{self, Installed},
     x11::{self, Handle, Keyboard, Outcome, Rect},
 };
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
@@ -120,6 +124,7 @@ enum Done {
     SentClicked(u64),
     /// Answer of a check for a new version, asked by this settings page or not.
     Update(Option<u64>, std::result::Result<updates::Found, ()>),
+    Installed(Installed),
     /// The files that the user picked, or where one goes.
     Folder(Handle, String),
     Extension(Handle, String),
@@ -256,8 +261,7 @@ fn dispatch(target: Target, e: Event) {
         }
         Event::OpenApp(url) => open_site(url),
         Event::Quit => {
-            // Asked by the installer, which is replacing Lys already, or by the user from a command line.
-            KEEPS_VERSION.store(true, Ordering::Relaxed);
+            // Asked by the user from a command line.
             if !ask_to_leave(None) {
                 close_all();
             }
@@ -294,21 +298,40 @@ fn dispatch(target: Target, e: Event) {
             }
         }
         Event::Update => {
-            if !ask_to_leave(None) {
-                close_all();
-                if !updates::install(false) {
+            let step = with_data(|d| d.update_step);
+            if step == UpdateStep::Installed {
+                if !ask_to_leave(None) {
+                    close_all();
                     restart();
                 }
-                KEEPS_VERSION.store(true, Ordering::Relaxed);
+            } else if step == UpdateStep::Ready {
+                show_update(UpdateStep::Installing);
+                std::thread::spawn(|| done(Done::Installed(updates::install())));
             }
         }
         Event::CheckUpdate(id) => look_for_update(Some(id)),
         Event::UpdateFound(id, found) => {
             if let Ok(updates::Found::Ready(v)) = &found {
-                with_data(|d| d.update = Some(v.clone()));
+                // A version that arrives while another one takes its place comes back at the next start.
+                with_data(|d| {
+                    if d.update_step == UpdateStep::Ready {
+                        d.update = Some(v.clone());
+                    }
+                });
             }
             for (h, _) in windows() {
                 with_app(h, |a| a.update_found(id, &found));
+            }
+        }
+        Event::UpdateInstalled(Installed::Done) => {
+            show_update(UpdateStep::Installed);
+            // The files of the engine are already the new ones, so Lys starts again at once.
+            post(Event::Update);
+        }
+        Event::UpdateInstalled(how) => {
+            show_update(UpdateStep::Ready);
+            if let Some(h) = front().filter(|_| how == Installed::Failed) {
+                with_app(h, |a| a.update_refused());
             }
         }
         Event::Restore(v) => {
@@ -593,13 +616,11 @@ pub fn run(r: Request, s: Session, first_run: bool) -> Outcome {
         }
         if x11::is_lost() {
             // The session of the user ends.
-            KEEPS_VERSION.store(true, Ordering::Relaxed);
             save();
             break;
         }
         while let Ok(1..) = (&bell().1).read(&mut [0; 256]) {}
         if IS_ENDING.swap(false, Ordering::Relaxed) {
-            KEEPS_VERSION.store(true, Ordering::Relaxed);
             close_all();
         }
         settle();
@@ -628,10 +649,6 @@ pub fn run(r: Request, s: Session, first_run: bool) -> Outcome {
     }
     x11::is_lost();
     notifications::clear();
-    let updates = with_data(|d| d.update.is_some() && d.settings.updates);
-    if updates && !KEEPS_VERSION.load(Ordering::Relaxed) {
-        updates::install(true);
-    }
     let forgets_history = with_data(|d| d.settings.clear_on_close.iter().any(|k| k == "history"));
     if forgets_history {
         desktop::update_menu(&[]);
@@ -698,6 +715,7 @@ fn handle_done(x: Done) {
         Done::DownloadKept(id, ok) => Event::DownloadKept(id, ok),
         Done::SentClicked(id) => Event::SentClicked(id),
         Done::Update(id, found) => Event::UpdateFound(id, found),
+        Done::Installed(how) => Event::UpdateInstalled(how),
         Done::Account(id, what, r) => Event::AccountAnswer(id, what, r),
         Done::Synced(device, r) => Event::Synced(device, r),
         Done::Language(id, from, to, step) => Event::LanguageStep(id, from, to, step),
@@ -1146,8 +1164,12 @@ fn close_all() {
 }
 
 // Updates
-/// Set when Lys closes for another reason than the user leaving: the new version then waits.
-static KEEPS_VERSION: AtomicBool = AtomicBool::new(false);
+fn show_update(step: UpdateStep) {
+    with_data(|d| d.update_step = step);
+    for (h, _) in windows() {
+        with_app(h, |a| a.update_found(None, &Ok(updates::Found::Latest)));
+    }
+}
 /// Looks for a new version on another thread. A settings page asks even when the daily check is off.
 fn look_for_update(page: Option<u64>) {
     if !updates::installed() || page.is_none() && !with_data(|d| d.settings.updates) {
@@ -1157,10 +1179,13 @@ fn look_for_update(page: Option<u64>) {
         return;
     }
     std::thread::spawn(move || {
-        let found = match updates::waiting() {
-            Some(v) if page.is_none() => Ok(updates::Found::Ready(v)),
-            _ if page.is_some() || updates::is_due() => updates::check(),
-            _ => return,
+        let waiting = || updates::waiting().map(updates::Found::Ready);
+        let found = if page.is_some() || updates::is_due() {
+            // Without an answer, the package that waits is still good.
+            updates::check().or_else(|_| waiting().ok_or(()))
+        } else {
+            let Some(found) = waiting() else { return };
+            Ok(found)
         };
         done(Done::Update(page, found));
     });
@@ -1239,14 +1264,11 @@ pub fn sent_clicked(id: u64) {
 }
 /// Starts Lys again on the same profile. The new process waits for this one to exit.
 fn restart() {
-    KEEPS_VERSION.store(true, Ordering::Relaxed);
-    if let Ok(exe) = std::env::current_exe() {
-        let _ = std::process::Command::new(exe)
-            .arg("--profile")
-            .arg(store::profile_dir())
-            .args(["--after", &std::process::id().to_string()])
-            .spawn();
-    }
+    let _ = std::process::Command::new(place::program())
+        .arg("--profile")
+        .arg(store::profile_dir())
+        .args(["--after", &std::process::id().to_string()])
+        .spawn();
 }
 
 fn relayout(h: Handle) {

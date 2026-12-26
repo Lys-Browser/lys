@@ -52,7 +52,8 @@ open a window in the running copy.
 
 The Linux version is a workspace of its own, in `linux/`. It shares the pages, languages, legal texts and logo of the
 Windows version. It needs X11, or XWayland on Wayland, and a 64-bit Intel or AMD processor. The packages for
-Debian and Ubuntu, Fedora and Arch are in the releases. They do not update by themselves.
+Debian and Ubuntu, Fedora and Arch are in the releases. Lys looks for a new version once a day, checks its signature and
+asks for the password of an administrator to install it.
 
 ```
 cd linux

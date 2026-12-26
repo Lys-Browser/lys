@@ -71,6 +71,18 @@ fn with_icons(text: &str) -> String {
 const SMARTSCREEN: &str = "setting('smartscreen',row(T.smartscreen,T.smartscreen_hint,toggle('smartscreen')))";
 /// What the settings page calls the engine.
 const ENGINE: [&str; 2] = ["'WebView2 '+D.engine", "'Chromium '+D.engine"];
+/// The settings also say when a new version is being installed, and when it only waits for Lys to start again.
+const UPDATE: [[&str; 2]; 3] = [
+    [
+        "ready:T.update_waiting.replace('{0}',version)}",
+        "ready:T.update_waiting.replace('{0}',version),installing:T.update_installing.replace('{0}',version),installed:T.update_installed.replace('{0}',version)}",
+    ],
+    [
+        "state==='ready'?button(T.update_restart,",
+        "state==='ready'||state==='installed'?button(state==='ready'?T.update_install:T.update_restart,",
+    ],
+    ["{disabled:state==='checking'}", "{disabled:state==='checking'||state==='installing'}"],
+];
 fn with_fonts(text: &str) -> String {
     SYSTEM_FONTS.iter().fold(text.into(), |t: String, f| t.replace(f, FONTS))
 }
@@ -85,6 +97,7 @@ pub fn dress(html: &str) -> String {
     // Before the first script, wherever the page has it.
     let html = with_fonts(html).replace(MARK[0], MARK[1]).replace(DOT[0], DOT[1]).replace(SMARTSCREEN, "");
     let html = html.replace(ENGINE[0], ENGINE[1]);
+    let html = UPDATE.iter().fold(html, |t, [from, to]| t.replace(from, to));
     match html.find("<script") {
         Some(i) => format!("{}{script}{}", &html[..i], &html[i..]),
         None => html,
@@ -236,6 +249,7 @@ mod tests {
         assert_eq!(css.matches("var(--glyphs)").count(), 2);
         assert!(include_str!("../../../pages/settings.html").contains(SMARTSCREEN));
         assert!(include_str!("../../../pages/settings.html").contains(ENGINE[0]));
+        assert!(UPDATE.iter().all(|r| include_str!("../../../pages/settings.html").matches(r[0]).count() == 1));
         assert!(NO_VOICE.iter().all(|r| include_str!("../../../pages/reader.js").matches(r[0]).count() == 1));
     }
 }

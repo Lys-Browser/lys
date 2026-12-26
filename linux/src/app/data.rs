@@ -1,6 +1,15 @@
 //! What all windows share. `window::with_app` lends it to the window that runs.
 use super::*;
 
+/// Where the new version is, once it is downloaded.
+#[derive(Clone, Copy, Default, PartialEq)]
+pub enum UpdateStep {
+    #[default]
+    Ready,
+    Installing,
+    /// Lys only has to start again.
+    Installed,
+}
 #[derive(Default)]
 pub struct Data {
     pub env: Option<Chromium>,
@@ -40,6 +49,7 @@ pub struct Data {
     pub counted: Option<bool>,
     /// Version of Lys that waits to be installed.
     pub update: Option<String>,
+    pub update_step: UpdateStep,
     /// Number of open windows.
     pub windows: usize,
     /// The last normal window, when only private ones are left.

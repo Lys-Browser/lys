@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Lys</vendor>
+  <vendor_url>https://lysbrowser.com</vendor_url>
+  <icon_name>lys</icon_name>
+  <!-- Lys only installs a newer version of itself, signed by its publisher, and always asks for the password. -->
+  <action id="com.lysbrowser.lys.update">
+    <description>Install a new version of Lys</description>
+    <message>Enter the password of the computer to install the new version of Lys</message>
+    <message xml:lang="ar">أدخل كلمة مرور الكمبيوتر لتثبيت الإصدار الجديد من Lys</message>
+    <message xml:lang="de">Gib das Passwort des Computers ein, um die neue Version von Lys zu installieren</message>
+    <message xml:lang="es">Introduce la contraseña del equipo para instalar la nueva versión de Lys</message>
+    <message xml:lang="fr">Mets le mot de passe de l'ordinateur pour installer la nouvelle version de Lys</message>
+    <message xml:lang="it">Inserisci la password del computer per installare la nuova versione di Lys</message>
+    <message xml:lang="ja">Lys の新しいバージョンをインストールするには、コンピューターのパスワードを入力してください</message>
+    <message xml:lang="ko">Lys의 새 버전을 설치하려면 컴퓨터 비밀번호를 입력하세요</message>
+    <message xml:lang="pl">Podaj hasło do komputera, aby zainstalować nową wersję Lys</message>
+    <message xml:lang="pt">Digite a senha do computador para instalar a nova versão do Lys</message>
+    <message xml:lang="ru">Введи пароль компьютера, чтобы установить новую версию Lys</message>
+    <message xml:lang="tr">Lys'in yeni sürümünü yüklemek için bilgisayarın parolasını gir</message>
+    <message xml:lang="zh">请输入电脑密码以安装 Lys 的新版本</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/lys/lys</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">--install-update</annotate>
+  </action>
+</policyconfig>

@@ -70,7 +70,7 @@ fn write_entry(more: Vec<(String, Vec<String>)>) {
     if !icon.is_file() {
         let _ = std::fs::write(&icon, include_bytes!("../../assets/lys.png"));
     }
-    let exe = std::env::current_exe().unwrap_or_default();
+    let exe = place::program();
     let e = Entry { name: "Lys", arguments: &[], icon: &icon, class: ID, more, is_browser: true };
     let _ = place::write_entry(&entry(), &exe, &e);
 }

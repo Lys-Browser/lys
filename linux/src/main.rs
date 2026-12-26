@@ -45,6 +45,9 @@ mod window;
 mod x11;
 
 fn main() {
+    if let Some(code) = updates::run_as_root() {
+        std::process::exit(code);
+    }
     if let Some(code) = engine::run_helper() {
         std::process::exit(code);
     }

@@ -45,7 +45,7 @@ pub use access::{GROUPS, Node, Role};
 pub use account::Reply;
 pub use actions::MenuEntry;
 pub use aside::{Player, PlayerKey};
-pub use data::{Changes, Closed, Data};
+pub use data::{Changes, Closed, Data, UpdateStep};
 use data::{Download, Lingering, default_space};
 use frame::{Peek, Strip};
 use panel::{Install, Panel};
@@ -305,6 +305,7 @@ pub enum Event {
     /// Looks for a new version, asked by this settings page.
     CheckUpdate(u64),
     UpdateFound(Option<u64>, Result<crate::updates::Found, ()>),
+    UpdateInstalled(crate::updates::Installed),
     /// Closes everything, then puts this backup back.
     Restore(serde_json::Value),
     /// Only the engine starts again, asked by this tab. The windows stay.
@@ -1454,6 +1455,7 @@ impl App {
             | Event::Update
             | Event::CheckUpdate(_)
             | Event::UpdateFound(..)
+            | Event::UpdateInstalled(_)
             | Event::RestartEngine(_)
             | Event::Restore(_)
             | Event::Measured(_) => {}
