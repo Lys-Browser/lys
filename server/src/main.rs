@@ -133,16 +133,24 @@ async fn add_headers(mut r: Response) -> Response {
     r
 }
 
+/// Far more than any request that needs no session. Those are read before anything can be checked.
+const MAX_OPEN_REQUEST: usize = 16 << 10;
+
 pub fn router(app: App) -> Router {
-    Router::new()
-        .route("/health", get(health))
+    let open = Router::new()
         .route("/v1/salt", post(accounts::salt))
         .route("/v1/accounts", post(accounts::create))
-        .route("/v1/accounts/delete", post(accounts::remove))
         .route("/v1/sessions", post(accounts::sign_in))
-        .route("/v1/session", delete(accounts::sign_out))
         .route("/v1/recovery", post(accounts::recover))
         .route("/v1/reset", post(accounts::reset))
+        .route("/v1/count", post(counts::count))
+        .route("/v1/admin/pass", post(admin::enter))
+        .layer(DefaultBodyLimit::max(MAX_OPEN_REQUEST));
+    Router::new()
+        .merge(open)
+        .route("/health", get(health))
+        .route("/v1/accounts/delete", post(accounts::remove))
+        .route("/v1/session", delete(accounts::sign_out))
         .route("/v1/password", post(accounts::change_password))
         .route("/v1/devices", get(accounts::devices))
         .route("/v1/devices/{id}", delete(accounts::remove_device))
@@ -153,9 +161,7 @@ pub fn router(app: App) -> Router {
         .route("/s/{id}", get(shares::page))
         .route("/s/{id}/add", get(shares::page))
         .route("/share.js", get(shares::script))
-        .route("/v1/count", post(counts::count))
         .route("/v1/admin/ticket", post(admin::ticket))
-        .route("/v1/admin/pass", post(admin::enter))
         .route("/v1/admin/numbers", get(admin::numbers))
         .route("/admin", get(admin::page))
         .route("/admin.js", get(admin::script))

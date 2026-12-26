@@ -27,21 +27,21 @@ enum Kind {
 #[derive(Default)]
 pub struct Passes(Mutex<HashMap<Vec<u8>, (Kind, i64, Instant)>>);
 impl Passes {
-    fn give(&self, kind: Kind, account: i64) -> Key {
+    fn give(&self, kind: Kind, device: i64) -> Key {
         let key = random::<32>();
         let end = Instant::now() + if kind == Kind::Ticket { TICKET } else { PASS };
-        self.0.lock().unwrap_or_else(|e| e.into_inner()).insert(hash(&key), (kind, account, end));
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).insert(hash(&key), (kind, device, end));
         Key { key: URL_SAFE_NO_PAD.encode(key) }
     }
-    /// The account that a key was given to. A ticket works once.
+    /// The device that a key was given to. A ticket works once.
     fn read(&self, kind: Kind, key: &str) -> Option<i64> {
         let key = hash(&URL_SAFE_NO_PAD.decode(key).ok()?);
         let mut all = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        let (_, account, _) = *all.get(&key).filter(|x| x.0 == kind && x.2 > Instant::now())?;
+        let (_, device, _) = *all.get(&key).filter(|x| x.0 == kind && x.2 > Instant::now())?;
         if kind == Kind::Ticket {
             all.remove(&key);
         }
-        Some(account)
+        Some(device)
     }
     pub fn forget_old(&self) {
         let now = Instant::now();
@@ -54,23 +54,27 @@ pub struct Key {
     key: String,
 }
 
-async fn check(app: &App, account: i64) -> Answer<()> {
+/// The device must still be signed in, so ending a stolen session closes the panel too.
+async fn check(app: &App, device: i64) -> Answer<()> {
     let admin: Option<bool> =
-        sqlx::query_scalar("SELECT admin FROM accounts WHERE id = $1").bind(account).fetch_optional(&app.db).await?;
+        sqlx::query_scalar("SELECT admin FROM accounts a JOIN devices d ON d.account = a.id WHERE d.id = $1")
+            .bind(device)
+            .fetch_optional(&app.db)
+            .await?;
     // The same answer as an address that does not exist.
     if admin == Some(true) { Ok(()) } else { Err(Failure::MISSING) }
 }
 pub async fn ticket(State(app): State<App>, device: Device) -> Answer<Json<Key>> {
-    check(&app, device.account).await?;
-    Ok(Json(app.passes.give(Kind::Ticket, device.account)))
+    check(&app, device.id).await?;
+    Ok(Json(app.passes.give(Kind::Ticket, device.id)))
 }
 pub async fn enter(State(app): State<App>, from: Visitor, Json(q): Json<Key>) -> Answer<Json<Key>> {
     if !app.limits.allow(format!("admin {}", from.0), 30, 900) {
         return Err(Failure::TOO_MANY);
     }
-    let account = app.passes.read(Kind::Ticket, &q.key).ok_or(Failure::SIGNED_OUT)?;
-    check(&app, account).await?;
-    Ok(Json(app.passes.give(Kind::Pass, account)))
+    let device = app.passes.read(Kind::Ticket, &q.key).ok_or(Failure::SIGNED_OUT)?;
+    check(&app, device).await?;
+    Ok(Json(app.passes.give(Kind::Pass, device)))
 }
 
 /// Someone whose account still has the right to look.
@@ -80,8 +84,8 @@ impl FromRequestParts<App> for Admin {
     async fn from_request_parts(parts: &mut Parts, app: &App) -> Answer<Self> {
         let value = parts.headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok());
         let key = value.and_then(|v| v.strip_prefix("Bearer ")).ok_or(Failure::SIGNED_OUT)?;
-        let account = app.passes.read(Kind::Pass, key).ok_or(Failure::SIGNED_OUT)?;
-        check(app, account).await?;
+        let device = app.passes.read(Kind::Pass, key).ok_or(Failure::SIGNED_OUT)?;
+        check(app, device).await?;
         Ok(Admin)
     }
 }

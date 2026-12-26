@@ -1,7 +1,7 @@
 //! Runs the real routes on a real database, the one of `LYS_TEST_DATABASE`.
 use crate::{App, Bytes, limits::Limits, router};
 use serde_json::{Value, json};
-use std::{net::SocketAddr, sync::Arc};
+use std::{net::SocketAddr, sync::Arc, time::Duration};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
@@ -18,16 +18,20 @@ impl Server {
         sqlx::migrate!().run(&db).await.unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
-        let app = router(App { db: db.clone(), limits: Arc::new(Limits::new(false)), passes: Arc::default() });
+        let app = router(App { db: db.clone(), limits: Arc::new(Limits::new(true)), passes: Arc::default() });
         tokio::spawn(async move { axum::serve(listener, app).await });
         Some(Server(address, db))
     }
     async fn ask(&self, method: &str, path: &str, token: &str, body: Value) -> (u16, Value) {
+        self.ask_from("192.0.2.1", method, path, token, body).await
+    }
+    /// The proxy says where the request comes from.
+    async fn ask_from(&self, from: &str, method: &str, path: &str, token: &str, body: Value) -> (u16, Value) {
         let body = if body.is_null() { String::new() } else { body.to_string() };
         let mut s = TcpStream::connect(self.0).await.unwrap();
         let head = format!(
             "{method} {path} HTTP/1.1\r\nhost: x\r\nconnection: close\r\nauthorization: Bearer {token}\r\n\
-             content-type: application/json\r\ncontent-length: {}\r\n\r\n",
+             x-forwarded-for: {from}\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n",
             body.len()
         );
         s.write_all((head + &body).as_bytes()).await.unwrap();
@@ -226,4 +230,134 @@ async fn counts_computers_for_the_admins() {
     // Losing the right closes the panel at once.
     sqlx::query(right).bind(&name).bind(false).execute(&s.1).await.unwrap();
     assert_eq!(s.ask("GET", "/v1/admin/numbers", &pass, Value::Null).await.0, 404);
+}
+
+#[tokio::test]
+async fn one_place_cannot_lock_an_account() {
+    let Some(s) = Server::start().await else { return };
+    let name = new_name();
+    let owner = token(&s.fine("POST", "/v1/accounts", "", account(&name)).await);
+    let (wrong, right) = (json!({ "name": name, "auth": bytes(9, 32) }), json!({ "name": name, "auth": bytes(2, 32) }));
+    for _ in 0..100 {
+        s.ask_from("198.51.100.7", "POST", "/v1/sessions", "", wrong.clone()).await;
+    }
+    assert_eq!(s.ask_from("198.51.100.7", "POST", "/v1/sessions", "", right.clone()).await.0, 429);
+    s.fine("POST", "/v1/sessions", "", right.clone()).await;
+
+    // Many places together are still stopped, but the owner can use what is already open.
+    for i in 0..100 {
+        s.ask_from(&format!("203.0.113.{i}"), "POST", "/v1/sessions", "", wrong.clone()).await;
+    }
+    assert_eq!(s.ask("POST", "/v1/sessions", "", right).await.0, 429);
+    s.fine("POST", "/v1/salt", &owner, json!({ "name": name })).await;
+}
+
+#[tokio::test]
+async fn a_stolen_session_cannot_block_a_new_password() {
+    let Some(s) = Server::start().await else { return };
+    let name = new_name();
+    let owner = token(&s.fine("POST", "/v1/accounts", "", account(&name)).await);
+    let stolen = token(&s.fine("POST", "/v1/sessions", "", json!({ "name": name, "auth": bytes(2, 32) })).await);
+    let change =
+        |old| json!({ "old": bytes(old, 32), "salt": bytes(6, 16), "auth": bytes(7, 32), "key": bytes(8, 60) });
+    for _ in 0..10 {
+        assert_eq!(s.ask("POST", "/v1/password", &stolen, change(9)).await.0, 403);
+    }
+    assert_eq!(s.ask("POST", "/v1/password", &stolen, change(9)).await.0, 429);
+    s.fine("POST", "/v1/password", &owner, change(2)).await;
+    assert_eq!(s.ask("GET", "/v1/devices", &stolen, Value::Null).await.0, 401);
+}
+
+/// The old password arrives while the owner is changing it.
+#[tokio::test]
+async fn the_old_password_ends_with_the_change() {
+    let Some(s) = Server::start().await else { return };
+    for path in ["/v1/sessions", "/v1/password", "/v1/accounts/delete"] {
+        let name = new_name();
+        let thief = token(&s.fine("POST", "/v1/accounts", "", account(&name)).await);
+        let body = json!({ "name": name, "auth": bytes(if path == "/v1/password" { 7 } else { 2 }, 32), "old": bytes(2, 32),
+                           "salt": bytes(6, 16), "key": bytes(8, 60) });
+
+        let mut change = s.1.begin().await.unwrap();
+        let new = "UPDATE accounts SET auth = $2 WHERE name = $1 RETURNING id";
+        let id: i64 = sqlx::query_scalar(new).bind(&name).bind(vec![0u8; 32]).fetch_one(&mut *change).await.unwrap();
+        sqlx::query("DELETE FROM devices WHERE account = $1").bind(id).execute(&mut *change).await.unwrap();
+        let end = async {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            change.commit().await.unwrap();
+        };
+        let (answer, ()) = tokio::join!(s.ask("POST", path, &thief, body), end);
+        assert_eq!(answer.0, 403, "{path}: {}", answer.1);
+        let left =
+            "SELECT count(*) FROM accounts a LEFT JOIN devices d ON d.account = a.id WHERE a.id = $1 AND d.id IS NULL";
+        assert_eq!(sqlx::query_scalar::<_, i64>(left).bind(id).fetch_one(&s.1).await.unwrap(), 1, "{path}");
+    }
+}
+
+#[tokio::test]
+async fn limits_the_room_of_an_account() {
+    let Some(s) = Server::start().await else { return };
+    let name = new_name();
+    let a = token(&s.fine("POST", "/v1/accounts", "", account(&name)).await);
+    let fill = "WITH a AS (UPDATE accounts SET seq = 500000 WHERE name = $1 RETURNING id)
+                INSERT INTO items (account, id, seq) SELECT a.id, decode(md5(i::text), 'hex'), i FROM a, generate_series(1, 500000) AS i";
+    sqlx::query(fill).bind(&name).execute(&s.1).await.unwrap();
+    let send = |data: Value| json!({ "since": 500_000, "items": [{ "id": bytes(1, 16), "base": 0, "data": data }] });
+    // Items that hold nothing take room too.
+    for data in [Value::Null, bytes(1, 1)] {
+        assert_eq!(s.ask("POST", "/v1/sync", &a, send(data.clone())).await.0, 507);
+    }
+    sqlx::query("DELETE FROM items WHERE id = decode(md5('1'), 'hex')").execute(&s.1).await.unwrap();
+    s.fine("POST", "/v1/sync", &a, send(bytes(1, 1))).await;
+    // What is already there can still change.
+    let again = json!({ "since": 500_001, "items": [{ "id": bytes(1, 16), "base": 500_001, "data": null }] });
+    s.fine("POST", "/v1/sync", &a, again).await;
+    sqlx::query("DELETE FROM accounts WHERE name = $1").bind(&name).execute(&s.1).await.unwrap();
+}
+
+#[tokio::test]
+async fn sends_large_items_in_parts() {
+    let Some(s) = Server::start().await else { return };
+    let a = token(&s.fine("POST", "/v1/accounts", "", account(&new_name())).await);
+    let size = |i: u8| if i.is_multiple_of(3) { 10 } else { 1 << 20 };
+    for i in 0..16 {
+        let item = json!({ "id": bytes(i, 16), "base": 0, "data": bytes(i, size(i)) });
+        s.fine("POST", "/v1/sync", &a, json!({ "since": i, "items": [item] })).await;
+    }
+    let (mut since, mut all, mut parts) = (json!(0), vec![], 0);
+    loop {
+        let r = s.fine("POST", "/v1/sync", &a, json!({ "since": since })).await;
+        all.extend(r["items"].as_array().unwrap().clone());
+        (since, parts) = (r["since"].clone(), parts + 1);
+        if r["more"] == false {
+            break;
+        }
+    }
+    let expected: Vec<_> =
+        (0..16).map(|i| json!({ "id": bytes(i, 16), "seq": i + 1, "data": bytes(i, size(i)) })).collect();
+    assert!(all == expected && parts == 4, "{} items in {parts} parts", all.len());
+}
+
+#[tokio::test]
+async fn refuses_long_requests_without_a_session() {
+    let Some(s) = Server::start().await else { return };
+    for path in ["salt", "accounts", "sessions", "recovery", "reset", "count", "admin/pass"] {
+        let long = json!({ "name": "a".repeat(20 << 10) });
+        assert_eq!(s.ask("POST", &format!("/v1/{path}"), "", long).await.0, 413, "{path}");
+    }
+}
+
+#[tokio::test]
+async fn the_panel_closes_with_the_session() {
+    let Some(s) = Server::start().await else { return };
+    let name = new_name();
+    let a = token(&s.fine("POST", "/v1/accounts", "", account(&name)).await);
+    sqlx::query("UPDATE accounts SET admin = true WHERE name = $1").bind(&name).execute(&s.1).await.unwrap();
+    let ticket = s.fine("POST", "/v1/admin/ticket", &a, Value::Null).await;
+    let late = s.fine("POST", "/v1/admin/ticket", &a, Value::Null).await;
+    let pass = s.fine("POST", "/v1/admin/pass", "", ticket).await["key"].as_str().unwrap().to_string();
+    s.fine("GET", "/v1/admin/numbers", &pass, Value::Null).await;
+    s.fine("DELETE", "/v1/session", &a, Value::Null).await;
+    assert_eq!(s.ask("GET", "/v1/admin/numbers", &pass, Value::Null).await.0, 404);
+    assert_eq!(s.ask("POST", "/v1/admin/pass", "", late).await.0, 404);
 }
