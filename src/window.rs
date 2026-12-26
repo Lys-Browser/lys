@@ -6,7 +6,7 @@ use crate::{
     },
     backup,
     blocker::{self, BLOCKER},
-    desktop,
+    census, desktop,
     draw::{self, Painter, R},
     engine, engine_files,
     extensions::{self, Pending},
@@ -485,15 +485,19 @@ pub fn is_profile_open(profile: &Path) -> bool {
     unsafe { FindWindowExW(Some(HWND_MESSAGE), None, &hub_class(profile), None).is_ok() }
 }
 /// Version and build, such as `25H2 26200`.
+fn read_version(name: PCWSTR) -> String {
+    let (mut text, mut size) = ([0u16; 64], 128);
+    let key = w!("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion");
+    let data = Some(text.as_mut_ptr() as *mut _);
+    let r = unsafe { RegGetValueW(HKEY_LOCAL_MACHINE, key, name, RRF_RT_REG_SZ, None, data, Some(&mut size)) };
+    if r.is_ok() { String::from_utf16_lossy(&text[..(size as usize / 2).max(1) - 1]) } else { String::new() }
+}
 pub fn windows_version() -> String {
-    let read = |name: PCWSTR| {
-        let (mut text, mut size) = ([0u16; 64], 128);
-        let key = w!("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion");
-        let data = Some(text.as_mut_ptr() as *mut _);
-        let r = unsafe { RegGetValueW(HKEY_LOCAL_MACHINE, key, name, RRF_RT_REG_SZ, None, data, Some(&mut size)) };
-        if r.is_ok() { String::from_utf16_lossy(&text[..(size as usize / 2).max(1) - 1]) } else { String::new() }
-    };
-    format!("{} {}", read(w!("DisplayVersion")), read(w!("CurrentBuildNumber")))
+    format!("{} {}", read_version(w!("DisplayVersion")), read_version(w!("CurrentBuildNumber")))
+}
+/// Windows 11 starts at 22000.
+pub fn windows_build() -> u32 {
+    read_version(w!("CurrentBuildNumber")).parse().unwrap_or_default()
 }
 
 pub fn run() -> Result<()> {
@@ -630,6 +634,7 @@ pub fn run() -> Result<()> {
         read_text_size(s.settings.text_size);
         let (mut data, mut saved) = Data::load(s);
         data.is_default = desktop::is_default_browser();
+        data.counted = census::answer();
         // Only the window of the app opens. The others come back with the browser.
         if site_app.is_some() && saved.len() == 1 {
             data.last_window = saved.pop();
@@ -1258,6 +1263,13 @@ unsafe extern "system" fn hub_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
                 }
                 if !v.is_empty() && updates::is_due() {
                     look_for_update(None);
+                }
+                if !v.is_empty() && with_data(|d| d.counted == Some(true)) && census::is_due() {
+                    let language = i18n::language();
+                    std::thread::spawn(move || {
+                        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+                        census::visit(language);
+                    });
                 }
                 if let Some(f) = std::env::var_os("LYS_TEST_STATS") {
                     let r: Vec<_> = v.iter().filter_map(|(h, _)| with_app(*h, |a| a.stats())).collect();

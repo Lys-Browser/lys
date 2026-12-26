@@ -1007,5 +1007,14 @@
   "news7_text2": "账户免费且可选，也不需要电子邮件地址。所有内容在发送前都会加密：除了你，没有人能读取。",
   "news_shared_open": "现在没有账户也可以使用“在 Lys 中打开”",
   "news_titles": "页面标题",
-  "news_titles_text": "较长的标题会缩小，而不会在单词中间断开"
+  "news_titles_text": "较长的标题会缩小，而不会在单词中间断开",
+  "count": "统计这台电脑",
+  "count_hint": "Lys 每天发送一次自身版本、Windows 版本和语言，以便了解有多少人在使用。绝不会发送你的网站、搜索或姓名。",
+  "count_welcome": "你愿意被计入 Lys 的用户数量吗？",
+  "count_ask": "将这台电脑计入使用 Lys 的数量吗？",
+  "count_yes": "接受",
+  "count_no": "拒绝",
+  "count_more": "了解更多",
+  "account_admin": "管理面板",
+  "account_admin_hint": "Lys 的数据，供负责它的人查看"
 }

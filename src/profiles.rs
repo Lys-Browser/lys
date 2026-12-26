@@ -20,7 +20,7 @@ pub struct Profile {
 }
 
 /// Folder of the first profile, which holds the others.
-fn root() -> PathBuf {
+pub fn root() -> PathBuf {
     let here = store::profile_dir();
     let up = here.parent().filter(|p| p.ends_with(FOLDER)).and_then(|p| p.parent());
     up.filter(|p| p.join(LIST).exists()).unwrap_or(here).to_path_buf()

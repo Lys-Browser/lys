@@ -1007,5 +1007,14 @@
   "news7_text2": "Konto jest bezpłatne i nieobowiązkowe, a adres e-mail nie jest wymagany. Wszystko jest szyfrowane przed wysłaniem: nikt poza tobą nie może tego odczytać.",
   "news_shared_open": "„Otwórz w Lys” działa teraz także bez konta",
   "news_titles": "Tytuły stron",
-  "news_titles_text": "Długi tytuł zmniejsza się, zamiast być ucinany w środku słowa"
+  "news_titles_text": "Długi tytuł zmniejsza się, zamiast być ucinany w środku słowa",
+  "count": "Licz ten komputer",
+  "count_hint": "Raz dziennie Lys wysyła swoją wersję, wersję Windows i swój język, aby wiedzieć, ile osób go używa. Nigdy twoich witryn, wyszukiwań ani nazwiska.",
+  "count_welcome": "Czy chcesz być liczony wśród osób używających Lys?",
+  "count_ask": "Liczyć ten komputer wśród tych, które używają Lys?",
+  "count_yes": "Zgadzam się",
+  "count_no": "Odmawiam",
+  "count_more": "Dowiedz się więcej",
+  "account_admin": "Panel administratora",
+  "account_admin_hint": "Liczby Lys, dla osób, które się nim zajmują"
 }

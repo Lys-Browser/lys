@@ -264,7 +264,14 @@ html:has(#guide){scrollbar-gutter:auto}
 .step.first>i{font-size:40px;color:var(--accent)}
 .step.first .field{display:grid;gap:8px;justify-items:center;margin-top:12px;color:var(--muted);font-size:13px}
 .step.first select{color:var(--ink);font-size:15px}
+.step.first .ask{display:grid;gap:8px;justify-items:center;margin-top:12px}
+.step.first .ask b{font-weight:600}
+.step.first .ask p{color:var(--muted);font-size:13px;max-width:56ch;text-wrap:pretty}
+.step.first .ask .from{grid-template-columns:160px 160px;margin-top:8px}
+.step.first .ask label{justify-content:center;min-height:44px;text-align:center}
 .step svg{width:84px;height:84px;fill:var(--accent)}
+/* The question about the count is seen whole in a small window. */
+@media(max-height:760px){.step.first{gap:12px;padding-block:16px 8px}.step.first svg{width:52px;height:52px}.step.first .ask,.step.first .field{margin-top:4px}}
 .step .group{margin:0}
 /* Smaller previews, so that the whole step fits without scrolling. */
 .step .cards label{flex:0 1 136px}

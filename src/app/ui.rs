@@ -310,6 +310,18 @@ impl App {
             v.push((Zone::StripButton, r(a.right - 40.0 - width, a.top + 4.0, width, 28.0)));
             v.push((Zone::StripClose, r(a.right - 34.0, a.top + 4.0, 28.0, 28.0)));
         }
+        if let Some(a) = self.count_area() {
+            let width = |key: &str| self.d.measure(&t(key), &self.d.bold) + 28.0;
+            // Both answers have the same size, and stay when there is little room.
+            let answer = width("count_yes").max(width("count_no")).min((a.right - a.left) / 3.0);
+            let y = (a.top + a.bottom) / 2.0 - 14.0;
+            v.push((Zone::CountYes, r(a.right - 4.0 - answer, y, answer, 28.0)));
+            v.push((Zone::CountNo, r(a.right - 8.0 - 2.0 * answer, y, answer, 28.0)));
+            let (more, left) = (width("count_more"), a.right - 12.0 - 2.0 * answer);
+            if left - more - a.left > 44.0 + self.d.measure(&t("count"), &self.d.text) {
+                v.push((Zone::CountMore, r(left - more, y, more, 28.0)));
+            }
+        }
         let panes = self.panes(self.area());
         if panes.is_empty() && self.is_locked() {
             let a = self.page_rect();
@@ -782,6 +794,9 @@ impl App {
                         | Zone::Unlock
                         | Zone::StripButton
                         | Zone::StripClose
+                        | Zone::CountYes
+                        | Zone::CountNo
+                        | Zone::CountMore
                 )
         };
         let behind = |z: Zone| {
@@ -1005,6 +1020,19 @@ impl App {
             tl.text(&text, r(x, a.top, (button.left - x - 8.0).max(1.0), a.bottom - a.top), &d.text, c.ink);
         }
 
+        if let Some(a) = self.count_area() {
+            tl.fill(a, 8.0, c.field);
+            let y = (a.top + a.bottom) / 2.0;
+            d.logo(tl, a.left + 10.0, y - 9.0, 18.0, c.accent);
+            let answers = zones.iter().filter(|z| matches!(z.0, Zone::CountYes | Zone::CountNo | Zone::CountMore));
+            let end = answers.map(|z| z.1.left).fold(a.right, f32::min) - 8.0;
+            let x = a.left + 36.0;
+            let (ask, room) = (t("count_ask"), (end - x).max(1.0));
+            // A short text rather than half a question.
+            let ask = if d.measure(&ask, &d.text) > room { t("count") } else { ask };
+            tl.text(&ask, r(x, a.top, room, a.bottom - a.top), &d.text, c.ink);
+        }
+
         // A site icon, or the first letter of its name while the icon is unknown.
         let badge = |name: &str, icon: &Option<ID2D1Bitmap>, a: R, state: TabState, ink: D2D1_COLOR_F| {
             let opacity = match state {
@@ -1084,6 +1112,14 @@ impl App {
                     tl.text(&t(self.strip().map_or("", |s| s.button())), a, &d.center, c.ink);
                 }
                 Zone::StripClose => glyph("\u{E711}", true),
+                Zone::CountYes | Zone::CountNo => {
+                    tl.fill(a, 8.0, fade(c.ink, 0.12 + 0.06 * hover));
+                    tl.text(&t(if z == Zone::CountYes { "count_yes" } else { "count_no" }), a, &d.center, c.ink);
+                }
+                Zone::CountMore => {
+                    tl.fill(a, 8.0, fade(c.ink, 0.06 * hover));
+                    tl.text(&t("count_more"), a, &d.center, c.muted);
+                }
                 Zone::Tool(i) => glyph(TOOLS[i].1, true),
                 Zone::WebPanel(i) => {
                     let Some(p) = self.data.settings.panels.get(i) else { continue };

@@ -153,6 +153,11 @@ fn call(method: &str, url: &str, token: Option<&[u8]>, body: Value) -> Answer<Va
     }
 }
 
+/// Tells the server that a computer uses Lys. No account is needed, and none is given.
+pub fn count(server: &str, visit: Value) -> bool {
+    call("POST", &format!("{server}/v1/count"), None, visit).is_ok()
+}
+
 /// Both keys that come from a password: the one that the server knows, and the one that opens the account.
 fn password_keys(password: &str, salt: &[u8]) -> Option<([u8; 32], [u8; 32])> {
     use argon2::{Algorithm, Argon2, Params, Version};

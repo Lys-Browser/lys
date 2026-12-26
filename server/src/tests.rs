@@ -7,7 +7,7 @@ use tokio::{
     net::{TcpListener, TcpStream},
 };
 
-struct Server(SocketAddr);
+struct Server(SocketAddr, sqlx::PgPool);
 impl Server {
     async fn start() -> Option<Self> {
         let Ok(url) = std::env::var("LYS_TEST_DATABASE") else {
@@ -18,9 +18,9 @@ impl Server {
         sqlx::migrate!().run(&db).await.unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
-        let app = router(App { db, limits: Arc::new(Limits::new(false)) });
+        let app = router(App { db: db.clone(), limits: Arc::new(Limits::new(false)), passes: Arc::default() });
         tokio::spawn(async move { axum::serve(listener, app).await });
-        Some(Server(address))
+        Some(Server(address, db))
     }
     async fn ask(&self, method: &str, path: &str, token: &str, body: Value) -> (u16, Value) {
         let body = if body.is_null() { String::new() } else { body.to_string() };
@@ -180,4 +180,45 @@ async fn shares_links() {
     assert_eq!(s.ask("GET", &format!("/s/{id}"), "", Value::Null).await.0, 200);
     s.fine("DELETE", &format!("/v1/shares/{id}"), &a, Value::Null).await;
     assert_eq!(s.ask("GET", &format!("/v1/shares/{id}"), "", Value::Null).await.0, 404);
+}
+
+#[tokio::test]
+async fn counts_computers_for_the_admins() {
+    let Some(s) = Server::start().await else { return };
+    let name = new_name();
+    let a = token(&s.fine("POST", "/v1/accounts", "", account(&name)).await);
+    // Anyone else gets the answer of an address that does not exist.
+    assert_eq!(s.ask("POST", "/v1/admin/ticket", &a, Value::Null).await.0, 404);
+    assert_eq!(s.ask("POST", "/v1/admin/ticket", "", Value::Null).await.0, 401);
+    assert_eq!(s.ask("GET", "/v1/admin/numbers", &a, Value::Null).await.0, 401);
+    assert!(s.fine("GET", "/v1/devices", &a, Value::Null).await[0].get("admin").is_none());
+
+    let right = "UPDATE accounts SET admin = $2 WHERE name = $1";
+    sqlx::query(right).bind(&name).bind(true).execute(&s.1).await.unwrap();
+    assert_eq!(s.fine("GET", "/v1/devices", &a, Value::Null).await[0]["admin"], json!(true));
+    let ticket = s.fine("POST", "/v1/admin/ticket", &a, Value::Null).await;
+    // A ticket is not a pass, and works once.
+    assert_eq!(s.ask("GET", "/v1/admin/numbers", ticket["key"].as_str().unwrap(), Value::Null).await.0, 401);
+    let pass = s.fine("POST", "/v1/admin/pass", "", ticket.clone()).await["key"].as_str().unwrap().to_string();
+    assert_eq!(s.ask("POST", "/v1/admin/pass", "", ticket).await.0, 401);
+
+    let before = s.fine("GET", "/v1/admin/numbers", &pass, Value::Null).await;
+    let visit = |new: bool| json!({ "version": "9.8.7", "windows": "11", "language": "fr", "new": new, "week": new, "month": new });
+    s.fine("POST", "/v1/count", "", visit(true)).await;
+    s.fine("POST", "/v1/count", "", visit(false)).await;
+    for (key, value) in [("version", "a.b.c"), ("windows", "12"), ("language", "xx")] {
+        let mut wrong = visit(true);
+        wrong[key] = json!(value);
+        assert_eq!(s.ask("POST", "/v1/count", "", wrong).await.0, 400);
+    }
+    let after = s.fine("GET", "/v1/admin/numbers", &pass, Value::Null).await;
+    let more = |key: &str| after["totals"][key].as_i64().unwrap() - before["totals"][key].as_i64().unwrap();
+    assert_eq!(["counted", "counted_day", "counted_week", "counted_month"].map(more), [1, 2, 1, 1]);
+    let days = after["days"].as_array().unwrap();
+    assert_eq!((days.len(), &days[89]["computers"]), (90, &after["totals"]["counted_day"]));
+    assert!(after["parts"].as_array().unwrap().iter().any(|x| x["value"] == "9.8.7"));
+
+    // Losing the right closes the panel at once.
+    sqlx::query(right).bind(&name).bind(false).execute(&s.1).await.unwrap();
+    assert_eq!(s.ask("GET", "/v1/admin/numbers", &pass, Value::Null).await.0, 404);
 }

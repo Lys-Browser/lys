@@ -10,9 +10,17 @@ let sources=null,from=0,summary='',asked=false;
 const radios=(name,options,current,change)=>el('div',{class:'from',role:'radiogroup'},options.map(([v,title,detail])=>
   el('label',null,el('input',{type:'radio',name,checked:v===current,onchange:()=>change(v)}),el('span',null,el('b',null,title),detail&&el('small',null,detail)))));
 
+/* Nothing is chosen in advance, and the next page does not wait for an answer. */
+function countAnswer(){
+  const v=radios('count',[[true,T.count_yes],[false,T.count_no]],D.counted,yes=>send('count',D.counted=yes));
+  v.setAttribute('aria-labelledby','count');
+  return v;
+}
+
 const pages=[
   {id:'start',class:'first',next:T.welcome_start,body:()=>[lily(),el('h1',null,T.welcome_title),el('p',null,T.welcome_text),
     el('label',{class:'field'},T.language,choice('language',[['',T.language_auto],...D.languages])),
+    el('div',{class:'ask'},el('b',{id:'count'},T.count_welcome),el('p',null,T.count_hint),countAnswer()),
     textLink(T.legal,()=>send('open_page','legal'))]},
   {id:'import',
     body(){

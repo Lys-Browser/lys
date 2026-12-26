@@ -189,6 +189,7 @@ impl App {
                 self.data.settings.default_closed = true;
                 self.bars_changed();
             }
+            Action::Count(yes) => self.set_counted(yes),
             Action::Update => post(Event::Update),
             Action::CloseUpdate => {
                 self.data.settings.update_closed = self.data.update.clone().unwrap_or_default();
@@ -413,6 +414,11 @@ impl App {
     }
 
     /// The sidebar or the toolbar has moved.
+    pub(super) fn set_counted(&mut self, yes: bool) {
+        crate::census::set_answer(yes);
+        self.data.counted = Some(yes);
+        self.bars_changed();
+    }
     pub(super) fn bars_changed(&mut self) {
         (self.data.dirty, self.data.changed.settings) = (true, true);
         self.close_popover();

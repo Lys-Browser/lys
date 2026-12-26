@@ -1,6 +1,6 @@
 # privacy
 
-Lys has no ads and no analytics. It works without an account, and the publisher of Lys then receives no data about you or the sites you visit. If you create an account to sync your computers, its server keeps your data encrypted and cannot read it.
+Lys has no ads and does not follow what you do. It works without an account, and the publisher of Lys never receives the sites you visit. It counts your computer among those that use Lys only if you accept. If you create an account to sync your computers, its server keeps your data encrypted and cannot read it.
 
 ## What is kept on your computer
 
@@ -18,6 +18,19 @@ Lys has no ads and no analytics. It works without an account, and the publisher 
 - Your frequent sites, in the Lys menu of the Windows taskbar, if the "Frequent sites" option is on.
 
 This data stays in the Lys folder until you clear it. Anyone using your Windows session can access it. The lock of a space only hides its tabs in Lys: it does not encrypt this data.
+
+## If you accept to be counted
+
+Lys asks whether this computer can be counted among those that use it. Until you answer, or if you refuse, nothing is sent, and Lys works the same.
+
+If you accept, Lys sends to its server, at most once a day:
+
+- The version of Lys, the version of Windows (10 or 11) and the language of Lys.
+- Whether this is the first time this computer is counted, and the first time this week and this month.
+
+It sends no number or name that recognizes your computer, and never your sites, your searches or your account. The server only records totals by day, which cannot lead back to anyone. It sees your IP address during the exchange: it stays in memory for about a day, to limit abuse, and is not recorded.
+
+You can change your mind at any time in Settings, Privacy. The totals already counted stay, because nothing says which ones come from you.
 
 ## If you create an account
 
@@ -56,7 +69,7 @@ This data is only used to run the account you asked for. It is neither sold nor 
 
 ## What leaves your computer
 
-- **The Lys server** receives the data described above, only if you are signed in to an account. When you open a shared link, it also sees your IP address.
+- **The Lys server** receives the data described above, only if you are signed in to an account or accepted to be counted. When you open a shared link, it also sees your IP address.
 - **The sites you open** receive your IP address and the usual information sent by a browser. Each site has its own privacy policy.
 - **Your search engine** receives the words you search for, only when you submit the search. If you turn on search suggestions, which are off by default, it also receives what you type in the address bar, except in private windows. You can change it in the settings.
 - **Microsoft** provides WebView2, the engine that displays pages. Its SmartScreen protection is on, unless you turn it off in the settings: it sends Microsoft information about sites and files in order to spot dangerous ones. The engine may also send technical data to Microsoft. All of this is described in the [Microsoft privacy statement](https://privacy.microsoft.com/privacystatement).

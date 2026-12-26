@@ -6,6 +6,7 @@ mod app;
 mod backup;
 mod blocker;
 mod calculator;
+mod census;
 mod colors;
 mod crx;
 mod crypto;

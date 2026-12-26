@@ -616,9 +616,10 @@ pub fn erase_if_requested() -> bool {
 }
 /// Only deletes what Lys created: `--profile` can point to a folder that holds other files.
 fn erase(d: &Path) -> bool {
-    const FILES: [&str; 15] = [
+    const FILES: [&str; 16] = [
         HOME_PICTURE,
         crate::account::FILE,
+        crate::census::FILE,
         crate::sync::FILE,
         "session.json",
         "history.json",

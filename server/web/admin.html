@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel de Lys</title>
+<style>
+  /* The colors of Lys, with its usual hue. */
+  :root {
+    color-scheme: light dark;
+    --accent: light-dark(oklch(.56 .2 2), oklch(.74 .15 2));
+    --base: light-dark(oklch(.985 .002 2), oklch(.225 .009 2));
+    --card: light-dark(oklch(.955 .006 2), oklch(.265 .01 2));
+    --soft: light-dark(oklch(.915 .009 2), oklch(.325 .012 2));
+    --softer: light-dark(oklch(.88 .01 2), oklch(.38 .014 2));
+    --float: light-dark(oklch(.995 .001 2), oklch(.3 .012 2));
+    --ink: light-dark(oklch(.25 .01 2), oklch(.95 .003 2));
+    --muted: light-dark(oklch(.47 .011 2), oklch(.75 .007 2));
+    --line: light-dark(oklch(.9 .006 2), oklch(.33 .01 2));
+    --ease: cubic-bezier(.2, .8, .2, 1);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 32px; scrollbar-width: thin; scrollbar-color: var(--softer) transparent; }
+  body { margin: 0; background: var(--base); color: var(--ink); font: 15px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  h1, h2, h3, p, dl, dd { margin: 0; }
+  [hidden] { display: none !important; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  small, .muted { color: var(--muted); font-size: 13px; }
+  .lily { fill: var(--accent); }
+
+  #app { display: grid; grid-template-columns: 220px minmax(0, 960px); gap: 56px; justify-content: center; padding: 0 32px; }
+  aside { position: sticky; top: 0; height: 100vh; padding: 48px 0 24px; display: flex; flex-direction: column; gap: 24px; }
+  .brand { display: flex; align-items: center; gap: 12px; padding-inline-start: 16px; }
+  .brand svg { width: 32px; height: 32px; }
+  h1 { font-size: 24px; line-height: 1.2; font-weight: 600; }
+  nav { display: flex; flex-direction: column; gap: 2px; }
+  nav a { display: flex; align-items: center; min-height: 40px; padding: 4px 16px; border-radius: 12px; color: inherit; text-decoration: none; transition: background .12s; }
+  nav a:hover { background: var(--card); }
+  nav a[aria-current] { background: var(--soft); font-weight: 600; }
+  aside footer { margin-top: auto; padding-inline-start: 16px; display: grid; gap: 8px; justify-items: start; }
+  .b { min-height: 36px; padding: 4px 16px; border: 0; border-radius: 12px; background: var(--softer); font-weight: 500; transition: background .2s; }
+  .b:hover { background: color-mix(in oklch, var(--softer) 88%, var(--ink)); }
+
+  main { padding: 48px 0 96px; display: grid; gap: 48px; min-width: 0; }
+  section { display: grid; gap: 16px; min-width: 0; }
+  h2 { font-size: 20px; line-height: 1.3; font-weight: 600; }
+  h3 { font-size: 15px; font-weight: 600; }
+  section > p { color: var(--muted); max-width: 68ch; text-wrap: pretty; margin-top: -8px; }
+  .card { background: var(--card); border-radius: 16px; padding: 20px; min-width: 0; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .tiles .card { display: grid; gap: 4px; align-content: start; }
+  .tiles b { font-size: 32px; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .head { display: flex; align-items: start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  .head div:first-child { display: grid; }
+  .switch { display: flex; gap: 2px; padding: 4px; border-radius: 12px; background: var(--soft); }
+  .switch button { min-height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: none; }
+  .switch button[aria-pressed=true] { background: light-dark(oklch(.995 .001 2), oklch(.43 .015 2)); font-weight: 600; }
+  .plot { position: relative; height: 240px; border-radius: 8px; touch-action: pan-y; }
+  .plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .plot .grid { stroke: var(--line); }
+  .plot text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .plot .area { fill: var(--accent); opacity: .12; }
+  .plot .curve { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .plot .cross { stroke: var(--muted); }
+  .plot .dot { fill: var(--accent); stroke: var(--card); stroke-width: 2; }
+  .tip { position: absolute; top: 0; padding: 8px 12px; border-radius: 12px; background: var(--float); box-shadow: 0 4px 16px #0003; pointer-events: none; white-space: nowrap; display: grid; }
+  .none { display: grid; place-content: center; justify-items: center; gap: 4px; height: 240px; text-align: center; }
+  .none p { color: var(--muted); max-width: 44ch; text-wrap: balance; }
+  details { margin-top: 16px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 13px; width: fit-content; }
+  details .scroll { max-height: 280px; margin-top: 12px; }
+  .scroll { overflow: auto; }
+
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { font-weight: 500; font-size: 13px; color: var(--muted); }
+  th, td { padding: 10px 12px; text-align: end; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: start; padding-inline-start: 0; }
+  th:last-child, td:last-child { padding-inline-end: 0; }
+  tbody tr { border-top: 1px solid var(--line); }
+  td b { font-weight: 600; }
+
+  .parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .parts .card { display: grid; gap: 12px; align-content: start; }
+  .part { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
+  .part span:nth-child(2) { font-variant-numeric: tabular-nums; }
+  .bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--softer); }
+  .bar i { display: block; height: 100%; min-width: 6px; border-radius: 3px; background: var(--accent); }
+
+  #closed { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; }
+  #closed svg { width: 84px; height: 84px; }
+  #closed p { color: var(--muted); max-width: 46ch; text-wrap: balance; }
+
+  @media (max-width: 860px) {
+    #app { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 20px; }
+    aside { position: static; height: auto; padding: 24px 0 0; flex-direction: row; align-items: center; justify-content: space-between; }
+    .brand { padding: 0; }
+    nav { display: none; }
+    aside footer { margin: 0; padding: 0; }
+    aside footer small { display: none; }
+    main { padding-top: 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+<script src="/admin.js" defer></script>
+</head>
+<body>
+<svg hidden><symbol id="lily" viewBox="0 0 512 512"><path d="M256 40C310 120 318 232 256 344C194 232 202 120 256 40Z"/><path d="M270 388C292 318 326 290 336 222C346 150 408 120 484 152C434 170 424 204 414 254C398 334 340 384 270 388Z"/><path transform="matrix(-1 0 0 1 512 0)" d="M270 388C292 318 326 290 336 222C346 150 408 120 484 152C434 170 424 204 414 254C398 334 340 384 270 388Z"/><path d="M244 400h24v60a12 12 0 0 1-24 0z"/></symbol></svg>
+<div id="closed" hidden>
+  <svg class="lily" aria-hidden="true"><use href="#lily"/></svg>
+  <h1 id="why">Ce panel est fermé</h1>
+  <p id="how">Ouvre-le depuis Lys, dans Réglages, Compte, Panel admin. Ton compte doit y avoir droit.</p>
+</div>
+<div id="app" hidden>
+  <aside>
+    <div class="brand"><svg class="lily" aria-hidden="true"><use href="#lily"/></svg><h1>Lys</h1></div>
+    <nav aria-label="Parties">
+      <a href="#usage" aria-current="true">Ordinateurs</a>
+      <a href="#downloads">Téléchargements</a>
+      <a href="#accounts">Comptes</a>
+      <a href="#server">Serveur</a>
+    </nav>
+    <footer><small id="time" role="status"></small><button type="button" class="b" id="again">Actualiser</button></footer>
+  </aside>
+  <main>
+    <section id="usage" aria-labelledby="t1">
+      <h2 id="t1">Ordinateurs</h2>
+      <div class="tiles" id="usage-tiles"></div>
+      <div class="card">
+        <div class="head">
+          <div><h3>Ordinateurs par jour</h3><small>Seulement ceux qui ont accepté d'être comptés</small></div>
+          <div class="switch" role="group" aria-label="Période"><button type="button" data-days="30">30 jours</button><button type="button" data-days="90">90 jours</button></div>
+        </div>
+        <div id="chart"></div>
+      </div>
+      <div class="parts" id="parts"></div>
+    </section>
+    <section id="downloads" aria-labelledby="t2">
+      <h2 id="t2">Téléchargements</h2>
+      <p>Les chiffres de GitHub, pour tout le monde. L'installateur sert aussi aux mises à jour&nbsp;: chaque Lys déjà installé le télécharge à son tour.</p>
+      <div class="card scroll" id="releases"></div>
+    </section>
+    <section id="accounts" aria-labelledby="t3">
+      <h2 id="t3">Comptes</h2>
+      <div class="tiles" id="account-tiles"></div>
+    </section>
+    <section id="server" aria-labelledby="t4">
+      <h2 id="t4">Serveur</h2>
+      <div class="tiles" id="server-tiles"></div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

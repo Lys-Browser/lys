@@ -1,6 +1,8 @@
 //! The server of Lys: accounts, synchronization, tabs sent to a device and shared links.
 //! Everything that comes from the browser is encrypted before it leaves the computer.
 mod accounts;
+mod admin;
+mod counts;
 mod limits;
 mod shares;
 mod sync;
@@ -26,6 +28,7 @@ use std::{net::SocketAddr, sync::Arc, time::Duration};
 pub struct App {
     pub db: PgPool,
     pub limits: Arc<Limits>,
+    pub passes: Arc<admin::Passes>,
 }
 
 /// What went wrong, by a name that the browser translates.
@@ -150,6 +153,12 @@ pub fn router(app: App) -> Router {
         .route("/s/{id}", get(shares::page))
         .route("/s/{id}/add", get(shares::page))
         .route("/share.js", get(shares::script))
+        .route("/v1/count", post(counts::count))
+        .route("/v1/admin/ticket", post(admin::ticket))
+        .route("/v1/admin/pass", post(admin::enter))
+        .route("/v1/admin/numbers", get(admin::numbers))
+        .route("/admin", get(admin::page))
+        .route("/admin.js", get(admin::script))
         .layer(DefaultBodyLimit::max(sync::MAX_REQUEST))
         .layer(middleware::map_response(add_headers))
         .with_state(app)
@@ -193,12 +202,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     sqlx::migrate!().run(&db).await?;
 
     let limits = Arc::new(Limits::new(var("LYS_BEHIND_PROXY", "") == "1"));
-    let app = App { db: db.clone(), limits: limits.clone() };
+    let passes = Arc::<admin::Passes>::default();
+    let app = App { db: db.clone(), limits: limits.clone(), passes: passes.clone() };
     tokio::spawn(async move {
         let mut hour = tokio::time::interval(Duration::from_secs(3600));
         loop {
             hour.tick().await;
             limits.forget_old();
+            passes.forget_old();
             if let Err(e) = clean(&db).await {
                 eprintln!("cleaning: {e}");
             }

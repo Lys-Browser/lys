@@ -1007,5 +1007,14 @@
   "news7_text2": "계정은 무료이고 선택 사항이며, 이메일 주소를 요구하지 않습니다. 모든 내용은 보내기 전에 암호화되어 본인만 읽을 수 있습니다.",
   "news_shared_open": "이제 계정이 없어도 ‘Lys에서 열기’가 작동합니다",
   "news_titles": "페이지 제목",
-  "news_titles_text": "긴 제목이 단어 중간에서 잘리지 않고 작아집니다"
+  "news_titles_text": "긴 제목이 단어 중간에서 잘리지 않고 작아집니다",
+  "count": "이 컴퓨터 집계",
+  "count_hint": "Lys는 사용자 수를 알기 위해 하루에 한 번 자신의 버전, Windows 버전, 언어를 보냅니다. 사이트, 검색어, 이름은 절대 보내지 않습니다.",
+  "count_welcome": "Lys 사용자 수에 포함해도 될까요?",
+  "count_ask": "이 컴퓨터를 Lys 사용 대수에 포함할까요?",
+  "count_yes": "수락",
+  "count_no": "거부",
+  "count_more": "자세히 알아보기",
+  "account_admin": "관리자 패널",
+  "account_admin_hint": "Lys를 운영하는 사람을 위한 수치입니다"
 }

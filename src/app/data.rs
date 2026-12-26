@@ -39,6 +39,8 @@ pub struct Data {
     pub(super) default_icons_removed: bool,
     /// Windows opens links with Lys.
     pub is_default: bool,
+    /// Whether this computer is counted, or nothing until the user has chosen.
+    pub counted: Option<bool>,
     /// Version of Lys that waits to be installed.
     pub update: Option<String>,
     /// Number of open windows.
