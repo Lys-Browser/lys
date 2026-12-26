@@ -1,6 +1,6 @@
 # Lys
 
-A fast, lightweight web browser for Windows, with a native interface and a built-in ad blocker.
+A fast, lightweight web browser for Windows and Linux, with a native interface and a built-in ad blocker.
 
 - Vertical or horizontal tabs, spaces, and favorites that can be imported from other browsers
 - Separate accounts, favorites and lock for each space
@@ -13,7 +13,8 @@ A fast, lightweight web browser for Windows, with a native interface and a built
 
 Lys is written in Rust. The interface is drawn with Direct2D, pages are displayed by
 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) and filtered by
-[adblock-rust](https://github.com/brave/adblock-rust).
+[adblock-rust](https://github.com/brave/adblock-rust). On Linux, the interface is drawn with Cairo and pages are displayed
+by Chromium, through [CEF](https://github.com/chromiumembedded/cef).
 
 ## Build
 
@@ -47,6 +48,22 @@ cargo run -- --profile C:\path\to\test-profile
 `--quit` closes all windows of the running copy. They open again at the next start. `--new-window` and `--private-window`
 open a window in the running copy.
 
+## Linux
+
+The Linux version is a workspace of its own, in `linux/`. It shares the pages, languages, legal texts and logo of the
+Windows version. It needs X11, or XWayland on Wayland, and a 64-bit Intel or AMD processor. The packages for
+Debian and Ubuntu, Fedora and Arch are in the releases. They do not update by themselves.
+
+```
+cd linux
+cargo test --release
+package/build.sh
+```
+
+`package/build.sh` runs on Debian or Ubuntu and makes the three packages. The first build downloads CEF. This version
+cannot play H.264 videos, which need a license that the public builds of CEF do not have. Data is stored in
+`~/.local/share/lys`.
+
 ## Project layout
 
 | Path | Contents |
@@ -70,6 +87,7 @@ open a window in the running copy.
 | `src/updates.rs` | New versions of an installed copy, checked with a signature |
 | `setup/` | Installer and uninstaller, with their own translations |
 | `pages/` | HTML, CSS and JavaScript of the app pages, and the scripts added to websites |
+| `linux/` | Linux version, with its own packages |
 | `server/` | Server of the accounts, with its own README |
 | `locales/` | One file per language |
 | `legal/` | Privacy policy, terms and third-party licenses |

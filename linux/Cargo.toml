@@ -1,0 +1,42 @@
+# Its own workspace, so that nothing here touches the Windows build.
+[workspace]
+
+[package]
+name = "lys-linux"
+version = "0.6.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[dependencies]
+accesskit = "0.25"
+accesskit_unix = "0.24"
+# Shared by the thread of the windows and those of Chromium, so without `single-thread`.
+adblock = { version = "0.13.7", default-features = false, features = ["css-validation", "embedded-domain-resolver", "full-regex-handling"] }
+aes-gcm = "0.10"
+argon2 = { version = "0.6.0", default-features = false, features = ["alloc"] }
+base64 = "0.23.1"
+cairo-rs = { version = "0.22", features = ["png"] }
+cef = { version = "=158.1.1", default-features = false, features = ["sandbox"] }
+chrono = { version = "0.4", features = ["unstable-locales"] }
+getrandom = "0.3"
+hmac = "0.12"
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "webp"] }
+kurbo = "0.11"
+libc = "0.2"
+lopdf = { version = "0.48.0", default-features = false }
+miniz_oxide = "0.9.1"
+pango = "0.22"
+pangocairo = "0.22"
+qrcodegen = "1.8.0"
+roxmltree = "0.20"
+rsa = { version = "0.9", features = ["sha2"] }
+rustix = { version = "1", features = ["event", "thread", "time"] }
+ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+url = "2"
+x11rb = { version = "0.13", features = ["allow-unsafe-code", "as-raw-xcb-connection", "cursor", "randr", "resource_manager", "shape", "xkb"] }
+xkbcommon = { version = "0.9", features = ["x11"] }
+zbus = "5"

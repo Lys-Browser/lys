@@ -1,0 +1,11 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Lys
+Source: https://github.com/Lys-Browser/lys
+
+Files: *
+Copyright: Lys Browser
+License: GPL-3.0-or-later
+ On Debian systems, the whole license is in /usr/share/common-licenses/GPL-3.
+Comment:
+ The parts made by others keep their own license. Those of the engine are in CREDITS.html.gz, in this folder.
+ The others are in the legal information page of Lys.
