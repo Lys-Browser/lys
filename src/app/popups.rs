@@ -124,6 +124,8 @@ impl BarMode {
 #[derive(Default)]
 pub struct CommandBar {
     pub open: bool,
+    /// Inside the search field of a new tab, rather than over the address.
+    in_page: bool,
     mode: BarMode,
     /// Position in `ICONS`.
     icon: usize,
@@ -190,6 +192,8 @@ pub struct Popover {
     open: Option<PopoverKind>,
     items: Vec<Item>,
     pub(super) selected: Option<usize>,
+    /// How far a list longer than the window has moved up.
+    scroll: f32,
     /// The mouse is over the star of the selected line.
     on_star: bool,
     /// Where the menu of a page opens.
@@ -204,8 +208,11 @@ impl Popover {
     pub fn is_any_open(&self) -> bool {
         self.open.is_some()
     }
+    fn length(&self) -> f32 {
+        self.items.iter().map(Item::height).sum::<f32>() + 12.0
+    }
     fn at(&self, y: f32) -> Option<usize> {
-        let mut top = 6.0;
+        let mut top = 6.0 - self.scroll;
         for (i, x) in self.items.iter().enumerate() {
             if y >= top && y < top + x.height() {
                 return x.is_usable().then_some(i);
@@ -248,12 +255,19 @@ fn profile_items() -> Vec<Item> {
 impl App {
     // Address field
     pub(super) fn open_bar(&mut self) {
+        self.open_bar_in(false);
+    }
+    /// The same in the middle of a new tab, except when the address has its place in the sidebar.
+    pub(super) fn open_search(&mut self) {
+        self.open_bar_in(self.active_tab().is_some_and(Tab::is_home) && !self.single_toolbar());
+    }
+    fn open_bar_in(&mut self, in_page: bool) {
         self.close_popover();
         self.close_bar();
-        if !self.active_tab().is_some_and(Tab::is_home) {
+        if !in_page {
             self.reveal(Zone::Address);
         }
-        self.bar = CommandBar { open: true, ..Default::default() };
+        self.bar = CommandBar { open: true, in_page, ..Default::default() };
         self.bar_motion = Motion::default();
         let u = match self.active_tab() {
             Some(o) if !o.is_app_page() => o.url.clone(),
@@ -354,9 +368,9 @@ impl App {
         let a = if self.fullscreen || self.page_fullscreen {
             None
         } else {
-            // On a new tab, it sits inside the search field of the page.
             let inside = |a: R| r(a.left + 8.0, a.top + 6.0, a.right - a.left - 16.0, BAR_HEAD);
-            self.zone_rect(Zone::Address).or_else(|| self.zone_rect(Zone::HomeSearch).map(inside))
+            let address = self.zone_rect(Zone::Address).filter(|_| !self.bar.in_page);
+            address.or_else(|| self.zone_rect(Zone::HomeSearch).map(inside))
         };
         let a = a.unwrap_or(r(40.0, 16.0, 620.0, BAR_HEAD));
         self.bar.width = (a.right - a.left).max(360.0);
@@ -684,6 +698,7 @@ impl App {
         }
         self.popover.opened = Some(Instant::now());
         self.popover.selected = None;
+        self.popover.scroll = 0.0;
         self.popover_motion = Motion::default();
         self.fill_popover();
         if let Some(a) = self.popover_rect() {
@@ -792,11 +807,37 @@ impl App {
             }
             _ => (a.right - width).max(8.0),
         };
-        let h = self.popover.items.iter().map(Item::height).sum::<f32>() + 12.0;
+        let h = self.popover.length();
         // At the bottom of the window, it opens upwards.
         let below = a.bottom + 4.0;
         let y = if below + h > self.size().1 && a.top - h > 12.0 { a.top - 4.0 - h } else { below };
+        // Favorites can be longer than the window, and then scroll.
+        let long = matches!(self.popover.open?, PopoverKind::Favorites | PopoverKind::Folder(..));
+        let h = if long { h.min((self.size().1 - y - 8.0).max(4.0 * BAR_ROW)) } else { h };
         Some(r(x, y, width, h))
+    }
+    /// Height of the menu on screen.
+    fn popover_height(&self) -> f32 {
+        self.popover_rect().map_or(0.0, |a| a.bottom - a.top)
+    }
+    fn scroll_popover(&mut self, to: f32) {
+        self.popover.scroll = to.clamp(0.0, (self.popover.length() - self.popover_height()).max(0.0));
+    }
+    pub(super) fn popover_wheel(&mut self, at: (f32, f32), d: f32) {
+        let before = self.popover.scroll;
+        self.scroll_popover(before - d);
+        if self.popover.scroll != before {
+            // Another line is under the mouse now.
+            self.popover_mouse(at, false);
+            redraw(self.popover_hwnd);
+        }
+    }
+    /// Brings the line chosen with the keyboard on screen.
+    fn show_selected(&mut self) {
+        let Some(i) = self.popover.selected.filter(|i| *i < self.popover.items.len()) else { return };
+        let top = self.popover.items.iter().take(i).map(Item::height).sum::<f32>();
+        let end = top + self.popover.items[i].height() + 12.0;
+        self.scroll_popover(self.popover.scroll.max(end - self.popover_height()).min(top));
     }
     /// Wider when it holds sentences, which must be read in full.
     fn popover_width(&self) -> f32 {
@@ -1084,8 +1125,6 @@ impl App {
         }
     }
     fn favorite_items(&self, entries: Vec<usize>, depth: usize) -> Vec<Item> {
-        // The menu must fit in the window. The favorites page shows the rest.
-        let room = ((self.size().1 - 150.0) / BAR_ROW).clamp(4.0, 30.0) as usize;
         let item = |i: usize| {
             let f = &self.favorites()[i];
             let name = entry_name(f, depth).to_string();
@@ -1096,7 +1135,7 @@ impl App {
                 Item::new("\u{E734}", name, host(&f.url), Target::Navigate(f.url.clone()))
             }
         };
-        let mut v: Vec<_> = entries.into_iter().take(room).map(item).collect();
+        let mut v: Vec<_> = entries.into_iter().map(item).collect();
         v.push(Item::separator());
         v.push(Item::action("\u{E734}", "all_favorites", "", Action::OpenFavorites));
         v
@@ -1173,6 +1212,9 @@ impl App {
             (9 | 40, i) if n > 0 => self.popover.selected = Some(usable[i.map_or(0, |i| (i + 1) % n)]),
             _ => {}
         }
+        if self.popover.is_any_open() {
+            self.show_selected();
+        }
         redraw(self.popover_hwnd);
         window::announce(self.popover_hwnd);
     }
@@ -1202,6 +1244,7 @@ impl App {
             self.popover_canvas = self.d.canvas(self.popover_hwnd, self.dpi, false).ok();
         }
         let (c, d, width) = (self.theme(), &self.d, self.popover_width());
+        let (height, length, scroll) = (self.popover_height(), self.popover.length(), self.popover.scroll);
         let Some(tl) = &self.popover_canvas else { return };
         for id in self.popover.items.iter().filter_map(|x| x.extension.as_ref()) {
             if !self.popover_icons.contains_key(id) {
@@ -1215,7 +1258,7 @@ impl App {
         let row = |y: f32, h: f32| r(6.0, y, width - 12.0, h - 2.0);
         if let Some((i, h)) = self.popover.selected.and_then(|i| Some((i, self.popover.items.get(i)?.height))) {
             let y = 6.0 + self.popover.items.iter().take(i).map(Item::height).sum::<f32>();
-            let y = m.ease(Key::Row, y, y, QUICK);
+            let y = m.ease(Key::Row, y, y, QUICK) - scroll;
             tl.fill(row(y, h), 8.0, fade(c.surface, m.switch(Key::Hover(Zone::Menu), true, QUICK)));
             if self.contrast.is_some() {
                 tl.outline(row(y, h), 8.0, 2.0, c.accent);
@@ -1224,7 +1267,7 @@ impl App {
         // Entries come down from the button.
         let open = m.switch(Key::Open, true, SMOOTH);
         tl.opacity(open);
-        let mut y = 6.0 - 10.0 * (1.0 - open);
+        let mut y = 6.0 - 10.0 * (1.0 - open) - scroll;
         for x in &self.popover.items {
             if matches!(x.target, Target::Separator) {
                 tl.line(14.0, width - 14.0, y + 5.5, c.surface);
@@ -1246,6 +1289,11 @@ impl App {
             }
             y += x.height();
         }
+        if length > height + 0.5 {
+            let bar = (height * height / length).max(24.0);
+            let y = 4.0 + (height - 8.0 - bar) * scroll / (length - height);
+            tl.fill(r(width - 5.0, y, 3.0, bar), 1.5, c.muted);
+        }
         if self.contrast.is_some() {
             tl.frame(c.ink);
         }
@@ -1261,7 +1309,7 @@ impl App {
 impl App {
     pub(super) fn popover_nodes(&self) -> Vec<Node> {
         let width = self.popover_width();
-        let mut y = 6.0;
+        let mut y = 6.0 - self.popover.scroll;
         let mut v = vec![];
         for (i, x) in self.popover.items.iter().enumerate() {
             if !matches!(x.target, Target::Separator) {

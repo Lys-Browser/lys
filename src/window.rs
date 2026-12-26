@@ -1962,6 +1962,11 @@ unsafe extern "system" fn edit_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> 
     unsafe {
         match (m, wp.0) {
             (WM_KEYDOWN, 9 | 13 | 27 | 38 | 40) => {
+            WM_MOUSEWHEEL => {
+                let (x, y) = point(lp);
+                post_to(h, Event::PopoverWheel(to_client(h, x, y), (wp.0 >> 16) as i16 as f32 * 0.64));
+                return handled;
+            }
                 post_to(h, Event::BarKey(wp.0 as u16));
                 return LRESULT(0);
             }
