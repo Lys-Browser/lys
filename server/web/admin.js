@@ -101,7 +101,7 @@ function showChart() {
 
 const languages = new Intl.DisplayNames("fr", { type: "language" });
 function showParts() {
-  const groups = [["Versions de Lys", "version", v => "Lys " + v], ["Versions de Windows", "windows", v => "Windows " + v], ["Langues", "language", v => languages.of(v).replace(/^./, c => c.toUpperCase())]];
+  const groups = [["Versions de Lys", "version", v => "Lys " + v], ["Systèmes", "windows", v => v === "linux" ? "Linux" : "Windows " + v], ["Langues", "language", v => languages.of(v).replace(/^./, c => c.toUpperCase())]];
   $("parts").replaceChildren(...groups.map(([title, kind, name]) => {
     const all = numbers.parts.filter(p => p.kind === kind);
     const total = all.reduce((n, p) => n + p.total, 0);
