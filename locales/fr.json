@@ -1025,5 +1025,10 @@
   "count_no": "Refuser",
   "count_more": "En savoir plus",
   "account_admin": "Panel admin",
-  "account_admin_hint": "Les chiffres de Lys, pour ceux qui s'en occupent"
+  "account_admin_hint": "Les chiffres de Lys, pour ceux qui s'en occupent",
+  "news8_text": "Tu peux maintenant ajouter tes propres extensions, et la barre d'adresse est aussi sur le nouvel onglet.",
+  "news_new_tab": "La barre d'adresse s'y affiche aussi, en plus de la recherche au milieu",
+  "news_favorites": "Le menu défile quand il est plus grand que la fenêtre, et montre tous tes favoris",
+  "news_extensions": "Active-le dans les réglages pour ajouter une extension depuis un dossier, puis recharge-la quand tu la modifies",
+  "news_count": "Lys te demande si tu veux être compté parmi ceux qui l'utilisent. Rien n'est envoyé si tu refuses ou si tu ne réponds pas"
 }

@@ -1025,5 +1025,10 @@
   "count_no": "Refuse",
   "count_more": "Learn more",
   "account_admin": "Admin panel",
-  "account_admin_hint": "The numbers of Lys, for the people who run it"
+  "account_admin_hint": "The numbers of Lys, for the people who run it",
+  "news8_text": "You can now add your own extensions, and the address bar is on the new tab too.",
+  "news_new_tab": "It now shows the address bar too, along with the search in the middle",
+  "news_favorites": "The menu scrolls when it is taller than the window, and shows all your favorites",
+  "news_extensions": "Turn it on in the settings to add an extension from a folder, then reload it when you change it",
+  "news_count": "Lys asks whether you want to be counted among the people who use it. Nothing is sent if you refuse or do not answer"
 }

@@ -1025,5 +1025,10 @@
   "count_no": "Ablehnen",
   "count_more": "Mehr erfahren",
   "account_admin": "Admin-Bereich",
-  "account_admin_hint": "Die Zahlen von Lys, für die, die sich darum kümmern"
+  "account_admin_hint": "Die Zahlen von Lys, für die, die sich darum kümmern",
+  "news8_text": "Du kannst jetzt eigene Erweiterungen hinzufügen, und die Adressleiste gibt es auch im neuen Tab.",
+  "news_new_tab": "Er zeigt jetzt auch die Adressleiste, zusätzlich zur Suche in der Mitte",
+  "news_favorites": "Das Menü lässt sich scrollen, wenn es höher als das Fenster ist, und zeigt alle deine Favoriten",
+  "news_extensions": "Schalte ihn in den Einstellungen ein, um eine Erweiterung aus einem Ordner hinzuzufügen, und lade sie neu, wenn du sie änderst",
+  "news_count": "Lys fragt, ob du zu den Leuten gezählt werden möchtest, die es benutzen. Wenn du ablehnst oder nicht antwortest, wird nichts gesendet"
 }

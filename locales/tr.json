@@ -1025,5 +1025,10 @@
   "count_no": "Reddet",
   "count_more": "Daha fazla bilgi",
   "account_admin": "Yönetici paneli",
-  "account_admin_hint": "Lys'in sayıları, onunla ilgilenenler için"
+  "account_admin_hint": "Lys'in sayıları, onunla ilgilenenler için",
+  "news8_text": "Artık kendi uzantılarını ekleyebilirsin ve adres çubuğu yeni sekmede de var.",
+  "news_new_tab": "Ortadaki aramanın yanında artık adres çubuğunu da gösteriyor",
+  "news_favorites": "Menü pencereden uzun olduğunda kaydırılabiliyor ve tüm sık kullanılanlarını gösteriyor",
+  "news_extensions": "Klasörden uzantı eklemek için ayarlardan aç, uzantını değiştirdiğinde yeniden yükle",
+  "news_count": "Lys, kullananlar arasında sayılmak isteyip istemediğini sorar. Reddedersen veya yanıtlamazsan hiçbir şey gönderilmez"
 }
