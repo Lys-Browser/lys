@@ -33,6 +33,10 @@ pub struct Settings {
     pub light_sites: Vec<String>,
     pub blocker: bool,
     pub allowed_sites: Vec<String>,
+    /// Stops the tabs that scripts open when the user presses something else than a link.
+    pub block_popups: bool,
+    /// Sites that can open any tab.
+    pub popup_sites: Vec<String>,
     /// More lists for the blocker: cookie banners, then newsletters, chats and other things in the way.
     pub block_cookie_notices: bool,
     pub block_annoyances: bool,
@@ -158,6 +162,8 @@ impl Default for Settings {
             light_sites: vec![],
             blocker: true,
             allowed_sites: vec![],
+            block_popups: true,
+            popup_sites: vec![],
             block_cookie_notices: false,
             block_annoyances: false,
             block_languages: None,

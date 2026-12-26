@@ -311,6 +311,10 @@ struct Guard {
     /// Scripts by host, for the page and its frames.
     scripts: RefCell<Vec<(Rc<Look>, PageScript)>>,
     privacy: RefCell<Option<(u32, PageScript)>>,
+    /// The link that the user pressed last, or nothing if it was something else.
+    pressed: RefCell<String>,
+    /// That link has opened its tab.
+    opened: Cell<bool>,
     /// The last address that was cleaned. A site that adds its trackers again gets its way.
     cleaned: RefCell<Option<(String, Instant)>>,
 }
@@ -359,12 +363,28 @@ impl Guard {
         *last = Some((clean.clone(), Instant::now()));
         Some(clean)
     }
+    fn press(&self, link: &str) {
+        *self.pressed.borrow_mut() = link.into();
+        self.opened.set(false);
+    }
+    /// Whether this is the link that was just pressed, which then counts as opened.
+    fn takes_press(&self, url: &str) -> bool {
+        store::is_web(url) && *self.pressed.borrow() == url && !self.opened.replace(true)
+    }
     fn count(&self, id: u64) {
         self.blocked.set(self.blocked.get() + 1);
         if !self.told.replace(true) {
             post(Event::Blocked(id));
         }
     }
+}
+/// Address of a tab that a page wants, and the one of the frame that asks for it.
+pub fn popup_addresses(g: &ICoreWebView2NewWindowRequestedEventArgs) -> (String, String) {
+    let from = g.cast::<ICoreWebView2NewWindowRequestedEventArgs3>().and_then(|g| unsafe {
+        let f = g.OriginalSourceFrameInfo()?;
+        Ok(read_string(|p| f.Source(p)))
+    });
+    (read_string(|p| unsafe { g.Uri(p) }), from.unwrap_or_default())
 }
 /// Rules about the classes and ids that the script of `guard.js` found in a page or in one of its frames.
 fn hide_names(url: &str, message: &str) -> Option<HSTRING> {
@@ -784,12 +804,17 @@ impl Page {
                 })),
                 &mut j,
             )?;
+            let a = guard.clone();
             w.add_WebMessageReceived(
                 &WebMessageReceivedEventHandler::create(Box::new(move |w, g| {
                     if let Some(g) = g {
                         let m = read_string(|p| g.TryGetWebMessageAsString(p));
                         if is_internal {
                             return Ok(post(Event::PageMessage(id, m)));
+                        }
+                        if let Some(link) = m.strip_prefix("nav-link") {
+                            a.press(link);
+                            return Ok(());
                         }
                         if m.starts_with("nav-names") {
                             if let (Some(w), Some(css)) = (w, hide_names(&read_string(|p| g.Source(p)), &m)) {
@@ -858,10 +883,12 @@ impl Page {
             )?;
             if !is_internal {
                 self.announce_languages();
-                w.AddScriptToExecuteOnDocumentCreated(
-                    &HSTRING::from(include_str!("../pages/inject.js")),
-                    &AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(|_, _| Ok(()))),
-                )?;
+                for script in [include_str!("../pages/click.js"), include_str!("../pages/inject.js")] {
+                    w.AddScriptToExecuteOnDocumentCreated(
+                        &HSTRING::from(script),
+                        &AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(|_, _| Ok(()))),
+                    )?;
+                }
             }
             w.add_PermissionRequested(
                 &PermissionRequestedEventHandler::create(Box::new(move |_, g| {
@@ -877,6 +904,7 @@ impl Page {
                 w.add_FrameCreated(
                     &FrameCreatedEventHandler::create(Box::new(move |_, g| {
                         let Some(g) = g.filter(|_| !is_internal) else { return Ok(()) };
+                        let _ = follow_presses(&g.Frame()?, &a);
                         follow_frame(id, &g.Frame()?, &a)
                     })),
                     &mut j,
@@ -912,12 +940,15 @@ impl Page {
                     &mut j,
                 )?;
             }
+            let a = guard.clone();
             w.add_NewWindowRequested(
                 &NewWindowRequestedEventHandler::create(Box::new(move |_, g| {
                     let Some(g) = g else { return Ok(()) };
                     g.SetHandled(true)?;
-                    // Block popups that were not opened by a user gesture.
-                    if read_bool(|p| g.IsUserInitiated(p)) {
+                    // Block popups that were not opened by a user gesture. When an advertisement has already used the
+                    // gesture, the link that the user pressed still opens, once.
+                    let is_link = a.takes_press(&read_string(|p| g.Uri(p)));
+                    if is_link || read_bool(|p| g.IsUserInitiated(p)) {
                         let background = GetKeyState(VK_CONTROL.0 as i32) < 0 && GetKeyState(VK_SHIFT.0 as i32) >= 0
                             || GetKeyState(VK_MBUTTON.0 as i32) < 0;
                         let d = g.GetDeferral()?;
@@ -1098,6 +1129,15 @@ impl Page {
     pub fn blocked(&self) -> u32 {
         self.guard.told.set(false);
         self.guard.blocked.get()
+    }
+    /// Whether this page may not open this tab. Counted with what the blocker stops.
+    pub fn stops_popup(&self, id: u64, url: &str, from: &str) -> bool {
+        let (page, link) = (self.guard.url.borrow(), self.guard.pressed.borrow());
+        let stops = BLOCKER.with_borrow(|b| b.stops_popup(url, &page, from, &link));
+        if stops {
+            self.guard.count(id);
+        }
+        stops
     }
     /// Follows the space of the tab.
     pub fn place(&self, space: u64, folder: &str) {
@@ -1630,6 +1670,28 @@ fn is_alt_down() -> bool {
 fn media_changed(id: u64, frame: u32, message: &str) {
     if let Some(uses) = message.strip_prefix("nav-media").and_then(|x| x.parse().ok()) {
         post(Event::MediaChanged(id, frame, uses));
+    }
+}
+/// Links are pressed in frames too, and in the frames inside them.
+fn follow_presses(frame: &ICoreWebView2Frame, guard: &Rc<Guard>) -> Result<()> {
+    let (a, inside, mut j) = (guard.clone(), guard.clone(), 0i64);
+    unsafe {
+        frame.cast::<ICoreWebView2Frame2>()?.add_WebMessageReceived(
+            &FrameWebMessageReceivedEventHandler::create(Box::new(move |_, g| {
+                let m = g.map_or(String::new(), |g| read_string(|p| g.TryGetWebMessageAsString(p)));
+                if let Some(link) = m.strip_prefix("nav-link") {
+                    a.press(link);
+                }
+                Ok(())
+            })),
+            &mut j,
+        )?;
+        frame.cast::<ICoreWebView2Frame7>()?.add_FrameCreated(
+            &FrameChildFrameCreatedEventHandler::create(Box::new(move |_, g| {
+                g.map_or(Ok(()), |g| follow_presses(&g.Frame()?, &inside))
+            })),
+            &mut j,
+        )
     }
 }
 /// Calls often run in a frame of the page.

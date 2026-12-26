@@ -278,6 +278,15 @@ function blockLists(){
   fill();box.words=fold(T.block_lists+' '+S.block_lists.join(' '));
   return box;
 }
+function popupRows(){
+  // Lys for Linux does not have this setting yet.
+  if(!('block_popups' in S))return null;
+  const box=el('div'),forget=h=>{S.popup_sites=S.popup_sites.filter(x=>x!==h);send('forget_popup_site',h)};
+  const fill=()=>box.replaceChildren(setting('block_popups',row(T.block_popups,T.block_popups_hint,toggle('block_popups'))),
+    ...S.popup_sites.map(h=>row(h,T.popup_site,textLink(T.remove,()=>{forget(h);fill()}))));
+  fill();box.words=fold([T.block_popups,...S.popup_sites].join(' '));
+  return box;
+}
 function ownRules(){
   const text=el('textarea',{rows:'6',spellcheck:'false','aria-label':T.own_rules,value:S.own_rules,onchange:()=>send('own_rules',S.own_rules=text.value)});
   const r=setting('own_rules',row(T.own_rules,T.own_rules_hint));
@@ -597,7 +606,7 @@ const sections={
     group(T.block_more,
       setting('block_cookie_notices',row(T.block_cookie_notices,T.block_cookie_notices_hint,toggle('block_cookie_notices'))),
       setting('block_annoyances',row(T.block_annoyances,T.block_annoyances_hint,toggle('block_annoyances'))),
-      blockLanguages(),blockLists(),ownRules(),hiddenElements()),
+      popupRows(),blockLanguages(),blockLists(),ownRules(),hiddenElements()),
     group(T.allowed_sites,allowedSites()),
     group(T.tracking,
       setting('clean_links',row(T.clean_links,T.clean_links_hint,toggle('clean_links'))),

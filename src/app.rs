@@ -1775,6 +1775,12 @@ impl App {
                 }
             }
             Event::PopupRequested(opener, g, d, background) => {
+                if self.stops_popup(opener, &g) {
+                    unsafe {
+                        let _ = d.Complete();
+                    }
+                    return;
+                }
                 let (Some(env), page_host) = (self.data.env.clone(), self.page_host) else { return };
                 // The engine wants both pages in the same profile.
                 let space = self.space_beside(opener);
