@@ -88,7 +88,7 @@ pub fn install_site(url: &str, name: &str, icon: &[Vec<u8>]) -> io::Result<SiteA
         n => n,
     };
     let file = place::programs().join(format!("{}.desktop", identity(url)));
-    let exe = std::env::current_exe()?;
+    let exe = place::program();
     let picture = icon.first().filter(|v| std::fs::write(app_icon(url), v).is_ok());
     let mut arguments = vec![];
     if std::env::args().any(|a| a == "--profile") {

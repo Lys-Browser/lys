@@ -161,7 +161,7 @@ impl App {
         let update = self.data.update.as_ref().filter(|v| **v != self.data.settings.update_closed);
         match () {
             _ if self.small => None,
-            _ if update.is_some() => Some(Strip::Update),
+            _ if update.is_some() => Some(Strip::Update(self.data.update_step)),
             _ if self.asks_default() => Some(Strip::Default),
             _ => None,
         }
@@ -174,7 +174,14 @@ impl App {
     /// What the strip says.
     pub(super) fn strip_text(&self) -> String {
         match self.strip() {
-            Some(Strip::Update) => t("update_ready").replace("{0}", self.data.update.as_deref().unwrap_or_default()),
+            Some(Strip::Update(step)) => {
+                let text = match step {
+                    UpdateStep::Ready => "update_ready",
+                    UpdateStep::Installing => "update_installing",
+                    UpdateStep::Installed => "update_installed",
+                };
+                t(text).replace("{0}", self.data.update.as_deref().unwrap_or_default())
+            }
             Some(Strip::Default) => t("default_ask"),
             None => String::new(),
         }
@@ -354,14 +361,16 @@ impl App {
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Strip {
     Default,
-    Update,
+    Update(UpdateStep),
 }
 impl Strip {
-    /// Key of the text of its button.
-    pub(super) fn button(self) -> &'static str {
+    /// Key of the text of its button, if it has one now.
+    pub(super) fn button(self) -> Option<&'static str> {
         match self {
-            Strip::Default => "default_choose",
-            Strip::Update => "update_restart",
+            Strip::Default => Some("default_choose"),
+            Strip::Update(UpdateStep::Ready) => Some("update_install"),
+            Strip::Update(UpdateStep::Installing) => None,
+            Strip::Update(UpdateStep::Installed) => Some("update_restart"),
         }
     }
 }

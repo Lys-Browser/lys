@@ -27,7 +27,7 @@ const LEGAL_FR: [[&str; 2]; 11] = [
     ],
     [
         "- **GitHub** héberge les nouvelles versions de Lys. Si tu l'as installé avec son installateur, Lys demande une fois par jour à GitHub s'il en existe une, puis la télécharge. GitHub voit alors ton adresse IP. Tu peux couper ces vérifications dans les réglages.",
-        "- **GitHub** héberge les nouvelles versions de Lys. Sur Linux, Lys ne vérifie pas s'il en existe une : tu installes toi-même chaque nouveau paquet.",
+        "- **GitHub** héberge les nouvelles versions de Lys. Lys demande une fois par jour à GitHub s'il en existe une, puis la télécharge. GitHub voit alors ton adresse IP. Tu peux couper ces vérifications dans les réglages.",
     ],
     ["ou par Microsoft, adresse-toi", "ou par Google, adresse-toi"],
     ["Microsoft, WebView2, Google, Brave", "Microsoft, Google, Chromium, Brave"],
@@ -52,7 +52,7 @@ const LEGAL_EN: [[&str; 2]; 11] = [
     ],
     [
         "- **GitHub** hosts the new versions of Lys. If you installed it with its installer, Lys asks GitHub once a day whether there is one, then downloads it. GitHub then sees your IP address. You can turn these checks off in the settings.",
-        "- **GitHub** hosts the new versions of Lys. On Linux, Lys does not check whether there is one: you install each new package yourself.",
+        "- **GitHub** hosts the new versions of Lys. Lys asks GitHub once a day whether there is one, then downloads it. GitHub then sees your IP address. You can turn these checks off in the settings.",
     ],
     ["or by Microsoft, contact", "or by Google, contact"],
     ["Microsoft, WebView2, Google, Brave", "Microsoft, Google, Chromium, Brave"],
@@ -525,7 +525,14 @@ impl App {
     fn update_state(&self, found: Option<&Result<Found, ()>>) -> serde_json::Value {
         let state = match (found, &self.data.update) {
             _ if !updates::installed() => "not_installed",
-            (_, Some(v)) => return json!({ "state": "ready", "version": v }),
+            (_, Some(v)) => {
+                let state = match self.data.update_step {
+                    UpdateStep::Ready => "ready",
+                    UpdateStep::Installing => "installing",
+                    UpdateStep::Installed => "installed",
+                };
+                return json!({ "state": state, "version": v });
+            }
             (Some(Err(_)), _) => "failed",
             (Some(Ok(_)), _) => "latest",
             (None, None) => "",
@@ -539,6 +546,9 @@ impl App {
         for page in pages.into_iter().filter(|p| id.is_none_or(|id| id == *p) || self.data.update.is_some()) {
             self.send(page, "update", self.update_state(Some(found)));
         }
+    }
+    pub fn update_refused(&mut self) {
+        self.say("\u{E7BA}", "update_refused", vec![]);
     }
     /// What helps to understand a problem. The user sees all of it before it goes anywhere.
     fn report(&self) -> String {

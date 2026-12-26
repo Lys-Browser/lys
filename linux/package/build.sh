@@ -36,6 +36,8 @@ install -m 4755 -s "$engine/chrome-sandbox" "$lib/chrome-sandbox"
 ln -s ../lib/lys/lys "$root/usr/bin/lys"
 
 install -m 644 "$here/lys.desktop" "$root/usr/share/applications/lys.desktop"
+# What the desktop says when an update needs the password.
+install -Dm 644 "$here/com.lysbrowser.lys.policy" "$root/usr/share/polkit-1/actions/com.lysbrowser.lys.policy"
 install -Dm 644 ../assets/lys.png "$root/usr/share/icons/hicolor/512x512/apps/lys.png"
 install -Dm 644 ../assets/lys.svg "$root/usr/share/icons/hicolor/scalable/apps/lys.svg"
 install -m 644 "$here/copyright" "$doc/copyright"
@@ -58,7 +60,7 @@ Architecture: amd64
 Maintainer: Lys Browser <Lys-Browser@users.noreply.github.com>
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
 Depends: $needs, xdg-utils
-Recommends: xdg-desktop-portal
+Recommends: xdg-desktop-portal, pkexec
 Suggests: speech-dispatcher
 Provides: www-browser
 Section: web
@@ -90,6 +92,7 @@ License: GPL-3.0-or-later AND BSD-3-Clause
 URL: $site
 Requires: xdg-utils
 Recommends: xdg-desktop-portal
+Recommends: polkit
 Suggests: speech-dispatcher
 
 %description
@@ -104,6 +107,7 @@ cp -a "$root/usr" "%{buildroot}/"
 /usr/lib/lys
 %attr(4755,root,root) /usr/lib/lys/chrome-sandbox
 /usr/share/applications/lys.desktop
+/usr/share/polkit-1/actions/com.lysbrowser.lys.policy
 /usr/share/icons/hicolor/*/apps/lys.*
 %doc /usr/share/doc/lys
 %license /usr/share/licenses/lys
@@ -125,6 +129,7 @@ arch = x86_64
 license = GPL-3.0-or-later
 license = BSD-3-Clause
 optdepend = xdg-desktop-portal: file and screen pickers of the desktop
+optdepend = polkit: updates from Lys itself
 optdepend = speech-dispatcher: voices of the system
 optdepend = xorg-xwayland: needed on Wayland
 END

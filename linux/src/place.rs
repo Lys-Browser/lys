@@ -27,6 +27,11 @@ pub fn data_home() -> PathBuf {
 pub fn data_folder() -> PathBuf {
     std::env::var_os("LYS_DATA").map_or_else(|| data_home().join(ID), Into::into)
 }
+/// The program of Lys, even when a new version took its place since this one started.
+pub fn program() -> PathBuf {
+    let exe = std::env::current_exe().unwrap_or_default().to_string_lossy().into_owned();
+    exe.strip_suffix(" (deleted)").map(PathBuf::from).unwrap_or_else(|| exe.clone().into())
+}
 /// Where the desktop looks for the apps of the user.
 pub fn programs() -> PathBuf {
     std::env::var_os("LYS_TEST_PROGRAMS").map_or_else(|| data_home().join("applications"), Into::into)
