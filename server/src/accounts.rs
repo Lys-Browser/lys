@@ -213,11 +213,14 @@ pub struct DeviceLine {
     /// In seconds since the Unix epoch.
     seen: i64,
     current: bool,
+    /// Only written on the device that asks, when its account can open the panel.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    admin: bool,
 }
 pub async fn devices(State(app): State<App>, device: Device) -> Answer<Json<Vec<DeviceLine>>> {
     let v = sqlx::query_as(
-        "SELECT id, extract(epoch FROM seen)::bigint AS seen, id = $2 AS current
-         FROM devices WHERE account = $1 ORDER BY id",
+        "SELECT d.id, extract(epoch FROM seen)::bigint AS seen, d.id = $2 AS current, d.id = $2 AND admin AS admin
+         FROM devices d JOIN accounts a ON a.id = account WHERE account = $1 ORDER BY d.id",
     )
     .bind(device.account)
     .bind(device.id)

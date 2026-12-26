@@ -8,7 +8,7 @@ A fast, lightweight web browser for Windows, with a native interface and a built
 - Idle tabs go to sleep to free memory
 - Ads and trackers blocked with EasyList and EasyPrivacy
 - Optional account that syncs computers, with end-to-end encryption. Saved passwords never leave the computer
-- No ads of its own and no analytics
+- No ads of its own. Computers are only counted if their user accepts, without any identifier
 - Available in 13 languages
 
 Lys is written in Rust. The interface is drawn with Direct2D, pages are displayed by

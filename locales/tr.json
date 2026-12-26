@@ -1007,5 +1007,14 @@
   "news7_text2": "Hesap ücretsiz ve isteğe bağlı, e-posta adresi de istenmez. Her şey gönderilmeden önce şifrelenir: senden başka kimse okuyamaz.",
   "news_shared_open": "“Lys’te aç” artık hesapsız da çalışıyor",
   "news_titles": "Sayfa başlıkları",
-  "news_titles_text": "Uzun bir başlık kelimenin ortasından bölünmek yerine küçülür"
+  "news_titles_text": "Uzun bir başlık kelimenin ortasından bölünmek yerine küçülür",
+  "count": "Bu bilgisayarı say",
+  "count_hint": "Lys, kaç kişinin kullandığını bilmek için günde bir kez kendi sürümünü, Windows sürümünü ve dilini gönderir. Sitelerini, aramalarını veya adını asla göndermez.",
+  "count_welcome": "Lys kullananlar arasında sayılmak ister misin?",
+  "count_ask": "Bu bilgisayar Lys kullananlar arasında sayılsın mı?",
+  "count_yes": "Kabul et",
+  "count_no": "Reddet",
+  "count_more": "Daha fazla bilgi",
+  "account_admin": "Yönetici paneli",
+  "account_admin_hint": "Lys'in sayıları, onunla ilgilenenler için"
 }

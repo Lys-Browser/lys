@@ -10,7 +10,7 @@ const SLIM_BAR: f32 = 36.0;
 const FAVORITES_BAR: f32 = 36.0;
 /// Tools for the sites of this computer, over their page.
 const LOCAL_BAR: f32 = 36.0;
-/// Strip about the default browser, with the space under it.
+/// Strip about the default browser or the count of computers, with the space around it.
 const NOTICE: f32 = 44.0;
 const COLLAPSED_WIDTH: f32 = 56.0;
 const MIN_SIDEBAR: f32 = 190.0;
@@ -142,7 +142,18 @@ impl App {
             None if self.has_local_tools() => fixed_height.max(GAP),
             None => fixed_height,
         };
-        Frame { side, bar, page: R { left, top, right: end.max(left + 1.0), bottom: h.max(top + 1.0) } }
+        let bottom = if self.asks_count() { h - NOTICE } else { h };
+        Frame { side, bar, page: R { left, top, right: end.max(left + 1.0), bottom: bottom.max(top + 1.0) } }
+    }
+    /// Whether the strip under the pages asks to count this computer. The welcome page asks it itself.
+    fn asks_count(&self) -> bool {
+        let welcome = self.active_tab().is_some_and(|o| o.url == WELCOME_URL);
+        self.data.counted.is_none() && !self.small && !self.private && !welcome
+    }
+    pub(super) fn count_area(&self) -> Option<R> {
+        let a = self.frame(false).page;
+        let shown = self.asks_count() && !self.is_full();
+        shown.then(|| r(a.left + GAP, a.bottom + GAP, a.right - a.left - 2.0 * GAP, NOTICE - 2.0 * GAP))
     }
     /// Whether the strip about the default browser is there, whatever the page.
     fn asks_default(&self) -> bool {

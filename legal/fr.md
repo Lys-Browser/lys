@@ -1,6 +1,6 @@
 # privacy
 
-Lys n'a pas de publicité et pas de mesure d'audience. Il marche sans compte, et l'éditeur de Lys ne reçoit alors aucune donnée sur toi ou sur les sites que tu visites. Si tu crées un compte pour synchroniser tes ordinateurs, son serveur garde tes données chiffrées, sans pouvoir les lire.
+Lys n'a pas de publicité et ne suit pas ce que tu fais. Il marche sans compte, et l'éditeur de Lys ne reçoit jamais les sites que tu visites. Il compte ton ordinateur parmi ceux qui utilisent Lys seulement si tu l'acceptes. Si tu crées un compte pour synchroniser tes ordinateurs, son serveur garde tes données chiffrées, sans pouvoir les lire.
 
 ## Ce qui est gardé sur ton ordinateur
 
@@ -18,6 +18,19 @@ Lys n'a pas de publicité et pas de mesure d'audience. Il marche sans compte, et
 - Tes sites fréquents, dans le menu de Lys de la barre des tâches de Windows, si l'option « Sites fréquents » est active.
 
 Ces données restent dans le dossier de Lys jusqu'à ce que tu les effaces. Une personne qui utilise ta session Windows peut y accéder. Le verrou d'un espace cache seulement ses onglets dans Lys : il ne chiffre pas ces données.
+
+## Si tu acceptes d'être compté
+
+Lys te demande si cet ordinateur peut être compté parmi ceux qui l'utilisent. Tant que tu n'as pas répondu, ou si tu refuses, rien n'est envoyé, et Lys marche pareil.
+
+Si tu acceptes, Lys envoie à son serveur, une fois par jour au plus :
+
+- La version de Lys, la version de Windows (10 ou 11) et la langue de Lys.
+- Si c'est la première fois que cet ordinateur est compté, et la première fois cette semaine et ce mois-ci.
+
+Il n'envoie aucun numéro ou nom qui reconnaît ton ordinateur, et jamais tes sites, tes recherches ou ton compte. Le serveur n'enregistre que des totaux par jour, qui ne permettent de retrouver personne. Il voit ton adresse IP pendant l'échange : elle reste en mémoire un jour environ, pour limiter les abus, et n'est pas enregistrée.
+
+Tu peux changer d'avis à tout moment dans Réglages, Confidentialité. Les totaux déjà comptés restent, car rien ne dit lesquels viennent de toi.
 
 ## Si tu crées un compte
 
@@ -56,7 +69,7 @@ Ces données servent uniquement à faire marcher le compte que tu as demandé. E
 
 ## Ce qui sort de ton ordinateur
 
-- **Le serveur de Lys** reçoit les données décrites plus haut, seulement si tu es connecté à un compte. Quand tu ouvres un lien partagé, il voit aussi ton adresse IP.
+- **Le serveur de Lys** reçoit les données décrites plus haut, seulement si tu es connecté à un compte ou si tu as accepté d'être compté. Quand tu ouvres un lien partagé, il voit aussi ton adresse IP.
 - **Les sites que tu ouvres** reçoivent ton adresse IP et les informations habituelles d'un navigateur. Chaque site a sa propre politique de confidentialité.
 - **Ton moteur de recherche** reçoit les mots que tu cherches, seulement quand tu valides la recherche. Si tu actives les suggestions de recherche, désactivées par défaut, il reçoit aussi ce que tu écris dans la barre d'adresse, sauf en fenêtre privée. Tu peux en changer dans les réglages.
 - **Microsoft** fournit WebView2, le moteur qui affiche les pages. Sa protection SmartScreen est active, sauf si tu la coupes dans les réglages : elle envoie à Microsoft des informations sur les sites et les fichiers pour repérer ceux qui sont dangereux. Le moteur peut aussi envoyer à Microsoft des données techniques. Tout est décrit dans la [déclaration de confidentialité de Microsoft](https://privacy.microsoft.com/fr-fr/privacystatement).

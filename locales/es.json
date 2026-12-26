@@ -1007,5 +1007,14 @@
   "news7_text2": "La cuenta es gratuita y opcional, y no se pide ninguna dirección de correo. Todo se cifra antes de salir: nadie más que tú puede leerlo.",
   "news_shared_open": "«Abrir en Lys» ahora funciona incluso sin cuenta",
   "news_titles": "Títulos de las páginas",
-  "news_titles_text": "Un título largo se hace más pequeño en lugar de cortarse en mitad de una palabra"
+  "news_titles_text": "Un título largo se hace más pequeño en lugar de cortarse en mitad de una palabra",
+  "count": "Contar este ordenador",
+  "count_hint": "Una vez al día, Lys envía su versión, la de Windows y su idioma, para saber cuánta gente lo usa. Nunca tus sitios, tus búsquedas ni tu nombre.",
+  "count_welcome": "¿Quieres que te contemos entre quienes usan Lys?",
+  "count_ask": "¿Contar este ordenador entre los que usan Lys?",
+  "count_yes": "Aceptar",
+  "count_no": "Rechazar",
+  "count_more": "Saber más",
+  "account_admin": "Panel de administración",
+  "account_admin_hint": "Las cifras de Lys, para quienes se ocupan de él"
 }

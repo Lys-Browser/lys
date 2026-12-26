@@ -18,6 +18,8 @@ pub enum Reply {
     Signed(Box<Account>, Option<String>),
     List(Value),
     Link(String),
+    /// A page to open.
+    Page(String),
     Shared(Value),
 }
 
@@ -94,6 +96,10 @@ impl App {
                     account::shares(a).map(Reply::List)
                 });
             }
+            "admin" => self.ask_server(id, "admin", |a| {
+                let ticket = a.ask("POST", "/v1/admin/ticket", Value::Null)?;
+                Ok(Reply::Page(format!("{}/admin#{}", a.server, ticket["key"].as_str().unwrap_or_default())))
+            }),
             "password" => {
                 let (old, new) = (get("old"), get("new"));
                 if new.chars().count() < account::MIN_PASSWORD {
@@ -179,6 +185,7 @@ impl App {
                 }
                 self.say("\u{E72D}", "share_copied", vec![]);
             }
+            Ok(Reply::Page(url)) => self.open_tab(&url),
             Ok(Reply::Shared(v)) => self.add_shared(&v),
             Ok(Reply::Done) if what == "send_tab" => self.say("\u{E724}", "tab_sent", vec![]),
             Ok(Reply::Done) => {

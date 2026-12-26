@@ -1007,5 +1007,14 @@
   "news7_text2": "The account is free and optional, and no e-mail address is asked for. Everything is encrypted before it leaves: nobody but you can read it.",
   "news_shared_open": "“Open in Lys” now works even without an account",
   "news_titles": "Page titles",
-  "news_titles_text": "A long title gets smaller instead of being cut in the middle of a word"
+  "news_titles_text": "A long title gets smaller instead of being cut in the middle of a word",
+  "count": "Count this computer",
+  "count_hint": "Once a day, Lys sends its version, the one of Windows and its language, to know how many people use it. Never your sites, your searches or your name.",
+  "count_welcome": "Do you want to be counted among the people who use Lys?",
+  "count_ask": "Count this computer among those that use Lys?",
+  "count_yes": "Accept",
+  "count_no": "Refuse",
+  "count_more": "Learn more",
+  "account_admin": "Admin panel",
+  "account_admin_hint": "The numbers of Lys, for the people who run it"
 }

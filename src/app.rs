@@ -178,6 +178,8 @@ pub enum Action {
     ChooseDefault,
     /// Closes the strip that asks about it, for good.
     CloseDefault,
+    /// Answers whether this computer can be counted.
+    Count(bool),
     /// Restarts Lys on its new version.
     Update,
     /// Closes the strip about this new version.
@@ -642,6 +644,10 @@ pub enum Zone {
     /// In the strip over the pages, about the default browser or a new version.
     StripButton,
     StripClose,
+    /// In the strip under the pages, which asks whether this computer can be counted.
+    CountYes,
+    CountNo,
+    CountMore,
     Edge,
     /// Position in `ui::TOOLS`.
     Tool(usize),

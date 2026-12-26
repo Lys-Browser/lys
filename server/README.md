@@ -16,6 +16,16 @@ curl https://your-domain/health
 
 The tables are created at the first start, and updated at each new version.
 
+## Panel
+
+`/admin` shows how many computers and accounts there are: only totals, never a name. Lys opens it from the settings of an account that has the right, which is given by hand:
+
+```sh
+docker compose exec db psql -U lys -c "UPDATE accounts SET admin = true WHERE name = 'name'"
+```
+
+Computers are only counted when their user accepts. Each one says at most once a day that it is there, without any identifier, and the server keeps totals by day.
+
 ## Back up
 
 ```sh

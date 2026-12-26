@@ -1007,5 +1007,14 @@
   "news7_text2": "L'account è gratuito e facoltativo, e non viene chiesto nessun indirizzo e-mail. Tutto viene cifrato prima di partire: nessuno tranne te può leggerlo.",
   "news_shared_open": "«Apri in Lys» ora funziona anche senza account",
   "news_titles": "Titoli delle pagine",
-  "news_titles_text": "Un titolo lungo si rimpicciolisce invece di essere tagliato a metà di una parola"
+  "news_titles_text": "Un titolo lungo si rimpicciolisce invece di essere tagliato a metà di una parola",
+  "count": "Conta questo computer",
+  "count_hint": "Una volta al giorno, Lys invia la sua versione, quella di Windows e la sua lingua, per sapere quante persone lo usano. Mai i tuoi siti, le tue ricerche o il tuo nome.",
+  "count_welcome": "Vuoi essere contato tra chi usa Lys?",
+  "count_ask": "Contare questo computer tra quelli che usano Lys?",
+  "count_yes": "Accetta",
+  "count_no": "Rifiuta",
+  "count_more": "Scopri di più",
+  "account_admin": "Pannello di amministrazione",
+  "account_admin_hint": "I numeri di Lys, per chi se ne occupa"
 }

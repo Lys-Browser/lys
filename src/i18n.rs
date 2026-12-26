@@ -42,6 +42,11 @@ pub fn is_rtl() -> bool {
     RIGHT_TO_LEFT.contains(&CHOSEN.get())
 }
 
+/// Code of the language of the app, which is never empty.
+pub fn language() -> &'static str {
+    CHOSEN.get()
+}
+
 /// Language tag passed to the web engine.
 pub fn engine_tag(code: &str) -> String {
     match code {
