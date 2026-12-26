@@ -12,6 +12,8 @@ pub const MAX_REQUEST: usize = 8 << 20;
 const MAX_ITEM: usize = 1 << 20;
 /// Room of one account.
 const MAX_BYTES: i64 = 100 << 20;
+/// Even deleted or tiny items take room in the database. Years of browsing stay far below.
+const MAX_ROWS: i64 = 500_000;
 const MAX_ITEMS: usize = 1000;
 /// Items and bytes of one answer. The browser asks again for the rest.
 const PAGE: i64 = 1000;
@@ -81,13 +83,19 @@ pub async fn sync(State(app): State<App>, device: Device, Json(q): Json<Request>
             .await?;
     }
 
-    let rows: Vec<(Vec<u8>, i64, Option<Vec<u8>>)> =
-        sqlx::query_as("SELECT id, seq, data FROM items WHERE account = $1 AND seq > $2 ORDER BY seq LIMIT $3")
-            .bind(device.account)
-            .bind(q.since)
-            .bind(PAGE)
-            .fetch_all(&app.db)
-            .await?;
+    // The database stops at the first item that is too much, so a whole account never comes into memory.
+    let rows: Vec<(Vec<u8>, i64, Option<Vec<u8>>)> = sqlx::query_as(
+        "SELECT id, seq, data FROM (
+             SELECT *, sum(coalesce(length(data), 0)) OVER (ORDER BY seq) - coalesce(length(data), 0) AS before
+             FROM (SELECT id, seq, data FROM items WHERE account = $1 AND seq > $2 ORDER BY seq LIMIT $3) AS page
+         ) AS sizes WHERE before <= $4 ORDER BY seq",
+    )
+    .bind(device.account)
+    .bind(q.since)
+    .bind(PAGE)
+    .bind(PAGE_BYTES as i64)
+    .fetch_all(&app.db)
+    .await?;
     reply.more = rows.len() as i64 == PAGE;
     let mut size = 0;
     for (id, seq, data) in rows {
@@ -130,7 +138,7 @@ async fn save(app: &App, account: i64, items: &[Change]) -> Answer<Vec<Option<i6
     .await?;
     let mut known: HashMap<&[u8], (i64, i64)> = known.iter().map(|x| (x.0.as_slice(), (x.1, x.2))).collect();
 
-    let mut bytes = before;
+    let (mut bytes, mut added) = (before, 0);
     let (mut saved, mut new_ids, mut seqs, mut data) = (vec![], vec![], vec![], vec![]);
     for x in items {
         let (last, size) = known.get(x.id.0.as_slice()).copied().unwrap_or_default();
@@ -143,7 +151,7 @@ async fn save(app: &App, account: i64, items: &[Change]) -> Answer<Vec<Option<i6
         let new = x.data.as_ref().map(|d| d.0.as_slice());
         let new_size = new.map_or(0, <[u8]>::len) as i64;
         bytes += new_size - size;
-        known.insert(&x.id.0, (seq, new_size));
+        added += i64::from(known.insert(&x.id.0, (seq, new_size)).is_none());
         new_ids.push(x.id.0.as_slice());
         seqs.push(seq);
         data.push(new);
@@ -151,6 +159,16 @@ async fn save(app: &App, account: i64, items: &[Change]) -> Answer<Vec<Option<i6
     }
     if bytes > MAX_BYTES && bytes > before {
         return Err(Failure::FULL);
+    }
+    // There are never more rows than changes, so most accounts are never counted.
+    if added > 0 && seq > MAX_ROWS {
+        let rows: i64 = sqlx::query_scalar("SELECT count(*) FROM items WHERE account = $1")
+            .bind(account)
+            .fetch_one(&mut *t)
+            .await?;
+        if rows + added > MAX_ROWS {
+            return Err(Failure::FULL);
+        }
     }
     if !new_ids.is_empty() {
         sqlx::query(

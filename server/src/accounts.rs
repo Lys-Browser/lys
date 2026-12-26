@@ -19,11 +19,16 @@ fn clean_name(name: &str) -> Answer<String> {
 fn is_same(key: &Bytes, known: &[u8]) -> bool {
     hash(&key.0) == known
 }
-/// Few enough tries to make guessing useless, for one account and from one place.
+fn limit_place(app: &App, from: &Visitor) -> Answer<()> {
+    if app.limits.allow(format!("from {}", from.0), 60, 900) { Ok(()) } else { Err(Failure::TOO_MANY) }
+}
+/// Few enough tries to make guessing useless, for one account and from one place. A try that is refused to a place
+/// does not count for the account, so one place alone cannot keep its owner out.
 fn limit_tries(app: &App, name: &str, from: &Visitor) -> Answer<()> {
-    let for_name = app.limits.allow(format!("name {name}"), 20, 900);
-    let from_place = app.limits.allow(format!("from {}", from.0), 60, 900);
-    if for_name && from_place { Ok(()) } else { Err(Failure::TOO_MANY) }
+    limit_place(app, from)?;
+    let fine = app.limits.allow(format!("name {name} {}", from.0), 20, 900)
+        && app.limits.allow(format!("name {name}"), 60, 900);
+    if fine { Ok(()) } else { Err(Failure::TOO_MANY) }
 }
 async fn new_device(db: &mut PgConnection, account: i64) -> Answer<(i64, Bytes)> {
     let token = random::<32>();
@@ -52,7 +57,7 @@ pub struct Salt {
 }
 pub async fn salt(State(app): State<App>, from: Visitor, Json(q): Json<Name>) -> Answer<Json<Salt>> {
     let name = clean_name(&q.name)?;
-    limit_tries(&app, &name, &from)?;
+    limit_place(&app, &from)?;
     let salt: Option<Vec<u8>> =
         sqlx::query_scalar("SELECT salt FROM accounts WHERE name = $1").bind(name).fetch_optional(&app.db).await?;
     Ok(Json(Salt { salt: Bytes(salt.ok_or(Failure::REFUSED)?) }))
@@ -107,8 +112,12 @@ pub async fn sign_in(State(app): State<App>, from: Visitor, Json(q): Json<SignIn
     let name = clean_name(&q.name)?;
     limit_tries(&app, &name, &from)?;
     let mut t = app.db.begin().await?;
+    // Waits for a change of password, which would not see the new device and leave it open.
     let found: Option<(i64, Vec<u8>, Vec<u8>)> =
-        sqlx::query_as("SELECT id, auth, key FROM accounts WHERE name = $1").bind(name).fetch_optional(&mut *t).await?;
+        sqlx::query_as("SELECT id, auth, key FROM accounts WHERE name = $1 FOR SHARE")
+            .bind(name)
+            .fetch_optional(&mut *t)
+            .await?;
     let (id, _, key) = found.filter(|x| is_same(&q.auth, &x.1)).ok_or(Failure::REFUSED)?;
     let (device, token) = new_device(&mut t, id).await?;
     t.commit().await?;
@@ -149,16 +158,23 @@ pub struct NewPassword {
     auth: Bytes,
     key: Bytes,
 }
-/// Changes the password and ends the other sessions, since somebody else may know the old one.
-async fn set_password(app: &App, account: i64, kept: i64, p: &NewPassword) -> Answer<()> {
+/// Changes the password and ends the other sessions, since somebody else may know the old one. `proof` is the key
+/// that was checked, which another request may have changed meanwhile.
+async fn set_password(app: &App, account: i64, kept: i64, proof: &Bytes, p: &NewPassword) -> Answer<()> {
     let mut t = app.db.begin().await?;
-    sqlx::query("UPDATE accounts SET salt = $2, auth = $3, key = $4 WHERE id = $1")
-        .bind(account)
-        .bind(p.salt.check(16..=32)?)
-        .bind(hash(p.auth.check(32..=32)?))
-        .bind(p.key.check(32..=128)?)
-        .execute(&mut *t)
-        .await?;
+    let done = sqlx::query(
+        "UPDATE accounts SET salt = $2, auth = $3, key = $4 WHERE id = $1 AND (auth = $5 OR recovery = $5)",
+    )
+    .bind(account)
+    .bind(p.salt.check(16..=32)?)
+    .bind(hash(p.auth.check(32..=32)?))
+    .bind(p.key.check(32..=128)?)
+    .bind(hash(&proof.0))
+    .execute(&mut *t)
+    .await?;
+    if done.rows_affected() == 0 {
+        return Err(Failure::REFUSED);
+    }
     sqlx::query("DELETE FROM devices WHERE account = $1 AND id <> $2")
         .bind(account)
         .bind(kept)
@@ -176,7 +192,7 @@ pub struct Reset {
 }
 pub async fn reset(State(app): State<App>, from: Visitor, Json(q): Json<Reset>) -> Answer<()> {
     let (id, _) = find_recovery(&app, &from, &q.who).await?;
-    set_password(&app, id, 0, &q.password).await
+    set_password(&app, id, 0, &q.who.recovery, &q.password).await
 }
 #[derive(Deserialize)]
 pub struct Change {
@@ -184,9 +200,9 @@ pub struct Change {
     #[serde(flatten)]
     password: NewPassword,
 }
-/// A stolen session is not enough for what cannot be undone.
+/// A stolen session is not enough for what cannot be undone, and cannot use the tries of the other devices.
 async fn check_password(app: &App, device: &Device, auth: &Bytes) -> Answer<()> {
-    if !app.limits.allow(format!("password {}", device.account), 10, 900) {
+    if !app.limits.allow(format!("password {}", device.id), 10, 900) {
         return Err(Failure::TOO_MANY);
     }
     let known: Vec<u8> =
@@ -195,7 +211,7 @@ async fn check_password(app: &App, device: &Device, auth: &Bytes) -> Answer<()> 
 }
 pub async fn change_password(State(app): State<App>, device: Device, Json(q): Json<Change>) -> Answer<()> {
     check_password(&app, &device, &q.old).await?;
-    set_password(&app, device.account, device.id, &q.password).await
+    set_password(&app, device.account, device.id, &q.old, &q.password).await
 }
 #[derive(Deserialize)]
 pub struct Confirmation {
@@ -203,8 +219,12 @@ pub struct Confirmation {
 }
 pub async fn remove(State(app): State<App>, device: Device, Json(q): Json<Confirmation>) -> Answer<()> {
     check_password(&app, &device, &q.auth).await?;
-    sqlx::query("DELETE FROM accounts WHERE id = $1").bind(device.account).execute(&app.db).await?;
-    Ok(())
+    let done = sqlx::query("DELETE FROM accounts WHERE id = $1 AND auth = $2")
+        .bind(device.account)
+        .bind(hash(&q.auth.0))
+        .execute(&app.db)
+        .await?;
+    if done.rows_affected() == 1 { Ok(()) } else { Err(Failure::REFUSED) }
 }
 
 #[derive(Serialize, sqlx::FromRow)]

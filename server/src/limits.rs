@@ -48,7 +48,7 @@ impl FromRequestParts<App> for Visitor {
         // The proxy adds the real address at the end.
         let given = header.filter(|_| app.limits.proxied).and_then(|v| v.rsplit(',').next()?.trim().parse().ok());
         let direct = || parts.extensions.get::<ConnectInfo<SocketAddr>>().map(|c| c.0.ip());
-        Ok(Visitor(match given.or_else(direct) {
+        Ok(Visitor(match given.or_else(direct).map(|ip: IpAddr| ip.to_canonical()) {
             // A home has a whole range of these.
             Some(IpAddr::V6(ip)) => format!("{:x?}", &ip.segments()[..4]),
             Some(ip) => ip.to_string(),
@@ -68,5 +68,20 @@ mod tests {
         assert!(l.allow("c".into(), 1, 0) && l.allow("c".into(), 1, 0));
         l.forget_old();
         assert_eq!(l.counts.lock().unwrap().len(), 2);
+    }
+    #[tokio::test]
+    async fn tells_visitors_apart() {
+        let db = sqlx::PgPool::connect_lazy("postgres://localhost/none").unwrap();
+        let app = App { db, limits: Limits::new(true).into(), passes: Default::default() };
+        let key = async |from: &str| {
+            let request = axum::http::Request::builder().header("x-forwarded-for", from).body(()).unwrap();
+            Visitor::from_request_parts(&mut request.into_parts().0, &app).await.unwrap().0
+        };
+        // Only the last address comes from the proxy.
+        assert_eq!(key("203.0.113.9, 192.0.2.1").await, "192.0.2.1");
+        assert_eq!(key("2001:db8:1:2::3").await, key("2001:db8:1:2:4::").await);
+        assert_ne!(key("2001:db8:1:2::3").await, key("2001:db8:1:3::3").await);
+        // A server that listens on both kinds of addresses gets the short ones in this form.
+        assert_eq!(key("::ffff:192.0.2.1").await, "192.0.2.1");
     }
 }
