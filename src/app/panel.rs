@@ -219,7 +219,7 @@ impl App {
         let describe = |x: &Extension| {
             serde_json::json!({
                 "id": x.id, "name": x.name, "enabled": x.enabled, "pinned": x.pinned, "page": extensions::options(&x.id).is_some(),
-                "version": extensions::version(&x.id), "asks": extensions::new_access(&x.id).map(|v| access_texts(&v)),
+                "version": extensions::version(&x.id), "source": extensions::source(&x.id), "asks": extensions::new_access(&x.id).map(|v| access_texts(&v)),
             })
         };
         for o in self.tabs.iter().filter(|o| o.url == SETTINGS_URL) {
@@ -265,6 +265,18 @@ impl App {
                 extensions::allow_update(&extension);
                 self.send_extensions();
             }
+            "load_extension" => window::pick_extension(self.hwnd),
+            "reload_extension" => {
+                if let Some(folder) = extensions::source(&extension) {
+                    self.load_extension(id, folder);
+                }
+            }
+            "accept_extension" => self.accept_loaded(id),
+            "refuse_extension" => {
+                if let Some(pending) = self.loaded.take() {
+                    extensions::refuse(&pending);
+                }
+            }
             "open_extension" => {
                 if let Some(url) = extensions::options(&extension) {
                     self.open_tab(&url);
@@ -273,6 +285,34 @@ impl App {
             _ => return false,
         }
         true
+    }
+
+    // Extensions of the user
+    pub(super) fn load_extension(&self, tab: u64, folder: String) {
+        window::load_extension(tab, folder, i18n::engine_tag(&self.data.settings.language));
+    }
+    pub(super) fn extension_loaded(&mut self, tab: u64, r: Result<Pending, &'static str>) {
+        match r {
+            Err(text) => self.send(tab, "extension_failed", text.into()),
+            // Nothing to ask when it is loaded again and wants nothing more.
+            Ok(pending) if extensions::source(&pending.id).is_some() && extensions::is_allowed(&pending) => {
+                self.loaded = Some(pending);
+                self.accept_loaded(tab);
+                self.send(tab, "extension_reloaded", true.into());
+            }
+            Ok(pending) => {
+                let o = serde_json::json!({ "name": pending.name, "access": access_texts(&pending.access) });
+                self.loaded = Some(pending);
+                self.send(tab, "extension_loaded", o);
+            }
+        }
+    }
+    fn accept_loaded(&mut self, tab: u64) {
+        let Some(pending) = self.loaded.take() else { return };
+        match extensions::accept(&pending) {
+            Some(folder) => self.with_profile(Profile::Shared, move |p| p.add_extension(tab, &folder)),
+            None => self.send(tab, "extension_failed", true.into()),
+        }
     }
 
     // Chrome Web Store

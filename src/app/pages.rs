@@ -574,6 +574,7 @@ impl App {
             }
             "passwords" => self.data.settings.passwords = v.as_bool().unwrap_or(true),
             "update_extensions" => self.data.settings.update_extensions = v.as_bool().unwrap_or(true),
+            "developer_mode" => self.data.settings.developer_mode = v.as_bool().unwrap_or(false),
             "updates" => self.data.settings.updates = v.as_bool().unwrap_or(true),
             "check_update" => {
                 self.send(id, "update", json!({ "state": "checking" }));

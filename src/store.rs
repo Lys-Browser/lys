@@ -92,6 +92,8 @@ pub struct Settings {
     pub passwords_moved: bool,
     pub autofill: bool,
     pub update_extensions: bool,
+    /// Shows how to add an extension from a folder.
+    pub developer_mode: bool,
     /// Installs the new versions of Lys when it closes.
     pub updates: bool,
     /// Version whose strip the user closed.
@@ -193,6 +195,7 @@ impl Default for Settings {
             passwords_moved: false,
             autofill: true,
             update_extensions: true,
+            developer_mode: false,
             updates: true,
             update_closed: String::new(),
             home_page: String::new(),

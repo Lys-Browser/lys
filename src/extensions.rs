@@ -1,6 +1,6 @@
 //! Extensions from the Chrome Web Store or from the other browsers of this computer.
 //! The engine loads them from a folder and has no store, no buttons and no updates of its own.
-use crate::{crx, store};
+use crate::{crx, crypto, store};
 use base64::{Engine, prelude::BASE64_STANDARD};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -45,11 +45,13 @@ pub fn save(v: &[Extension]) {
 #[derive(Serialize, Clone, PartialEq, Debug)]
 pub struct Access(pub &'static str, pub String);
 
-/// Downloaded and checked, waiting for the user to accept it.
+/// Checked, waiting for the user to accept it.
 pub struct Pending {
     pub id: String,
     pub name: String,
     pub access: Vec<Access>,
+    /// Folder of the user it was copied from, when it does not come from the store.
+    pub source: Option<PathBuf>,
 }
 
 #[derive(Serialize)]
@@ -127,20 +129,20 @@ pub fn any() -> bool {
 pub fn is_installed(id: &str) -> bool {
     is_id(id) && folder(id).is_dir()
 }
+fn copy_all(from: &Path, to: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(to)?;
+    for e in fs::read_dir(from)?.flatten() {
+        let to = to.join(e.file_name());
+        // Signatures of the store, which the engine refuses in a folder, and the history of a project.
+        if e.file_name() == "_metadata" || e.file_name() == ".git" {
+            continue;
+        }
+        if e.file_type()?.is_dir() { copy_all(&e.path(), &to)? } else { fs::copy(e.path(), to).map(drop)? }
+    }
+    Ok(())
+}
 /// Copies the extension, so that it keeps working without the other browser. Returns its new folder.
 pub fn copy(f: &Found) -> Option<PathBuf> {
-    fn copy_all(from: &Path, to: &Path) -> std::io::Result<()> {
-        fs::create_dir_all(to)?;
-        for e in fs::read_dir(from)?.flatten() {
-            let to = to.join(e.file_name());
-            // Signatures of the store, which the engine refuses in a folder.
-            if e.file_name() == "_metadata" {
-                continue;
-            }
-            if e.file_type()?.is_dir() { copy_all(&e.path(), &to)? } else { fs::copy(e.path(), to).map(drop)? }
-        }
-        Ok(())
-    }
     let to = folder(&f.id);
     delete(&f.id);
     copy_all(&f.dir, &to).ok()?;
@@ -151,7 +153,53 @@ pub fn delete(id: &str) {
         for d in [folder(id), update_folder(id)] {
             let _ = fs::remove_dir_all(d);
         }
+        let _ = fs::remove_file(source_file(id));
     }
+}
+
+// Extensions of the user
+/// Holds the folder that an extension was copied from.
+fn source_file(id: &str) -> PathBuf {
+    root().join(format!("{id}.source"))
+}
+pub fn source(id: &str) -> Option<String> {
+    fs::read_to_string(source_file(id)).ok().filter(|_| is_id(id))
+}
+/// The key that an extension gives itself, or else one of its folder, so that it keeps its id and its data.
+fn key_of(m: &Value, from: &Path) -> Vec<u8> {
+    let own = m["key"].as_str().and_then(|k| BASE64_STANDARD.decode(k.split_whitespace().collect::<String>()).ok());
+    let folder = || crypto::sha256(&[b"lys-extension", from.to_string_lossy().to_lowercase().as_bytes()]);
+    own.filter(|k| !k.is_empty()).unwrap_or_else(folder)
+}
+/// Copies an extension that the user made. Slow, so it runs on its own thread.
+pub fn take_folder(from: &Path, language: &str) -> Result<Pending, &'static str> {
+    let from = from.canonicalize().map_err(|_| "extension_no_manifest")?;
+    let m = manifest(&from).ok_or("extension_no_manifest")?;
+    let name = usable_name(&m, &from, language).ok_or("extension_not_supported")?;
+    let key = key_of(&m, &from);
+    let id = crx::id_of(&key);
+    let to = root().join(format!("{id}.new"));
+    let _ = fs::remove_dir_all(&to);
+    fs::create_dir_all(root()).map_err(|_| "extension_failed")?;
+    // The copy would never end inside the folder that it copies.
+    let apart = root().canonicalize().is_ok_and(|r| !r.starts_with(&from));
+    let done = (apart && copy_all(&from, &to).is_ok()).then(|| prepare_own(&to, &key)).flatten();
+    if done.is_none() {
+        let _ = fs::remove_dir_all(&to);
+        return Err("extension_failed");
+    }
+    Ok(Pending { id, name, access: access(&m), source: Some(from) })
+}
+fn prepare_own(dir: &Path, key: &[u8]) -> Option<()> {
+    let mut m = manifest(dir)?;
+    // The store must not replace it by its own version.
+    m.as_object_mut()?.remove("update_url");
+    fs::write(dir.join("manifest.json"), serde_json::to_vec(&m).ok()?).ok()?;
+    prepare(dir, Some(key))
+}
+/// Whether the extension on this computer can already do all of this.
+pub fn is_allowed(p: &Pending) -> bool {
+    manifest(&folder(&p.id)).is_some_and(|m| !more_access(&p.access, &access(&m)))
 }
 
 /// Adds the scripts that let an extension know the tab on screen, and the key that gives it its id.
@@ -311,7 +359,7 @@ pub fn download(id: &str, engine: &str, language: &str) -> Result<Pending, &'sta
     fetch(&url, id, &to)?;
     let m = manifest(&to).ok_or("extension_failed")?;
     match usable_name(&m, &to, language) {
-        Some(name) => Ok(Pending { id: id.into(), name, access: access(&m) }),
+        Some(name) => Ok(Pending { id: id.into(), name, access: access(&m), source: None }),
         None => {
             let _ = fs::remove_dir_all(&to);
             Err("extension_not_supported")
@@ -322,7 +370,14 @@ pub fn download(id: &str, engine: &str, language: &str) -> Result<Pending, &'sta
 pub fn accept(p: &Pending) -> Option<PathBuf> {
     delete(&p.id);
     let to = folder(&p.id);
-    fs::rename(root().join(format!("{}.new", p.id)), &to).ok().map(|_| to)
+    fs::rename(root().join(format!("{}.new", p.id)), &to).ok()?;
+    if let Some(from) = &p.source {
+        let from = from.to_string_lossy();
+        // Written the way Windows shows it, except on a network.
+        let shown = from.strip_prefix(r"\\?\").filter(|f| !f.starts_with("UNC"));
+        let _ = fs::write(source_file(&p.id), shown.unwrap_or(&from));
+    }
+    Some(to)
 }
 pub fn refuse(p: &Pending) {
     let _ = fs::remove_dir_all(root().join(format!("{}.new", p.id)));
@@ -451,6 +506,18 @@ mod tests {
         fs::remove_dir_all(&root).unwrap();
         assert_eq!(v.len(), 1);
         assert_eq!((v[0].name.as_str(), v[0].id.as_str()), ("New", id));
+    }
+    #[test]
+    fn gives_an_id_to_folders() {
+        let id = |m: Value, folder: &str| crx::id_of(&key_of(&m, Path::new(folder)));
+        let none = serde_json::json!({});
+        assert!(is_id(&id(none.clone(), r"C:\a")));
+        assert_eq!(id(none.clone(), r"C:\a"), id(none.clone(), r"c:\A"));
+        assert_ne!(id(none.clone(), r"C:\a"), id(none.clone(), r"C:\b"));
+        // The key of the extension goes first, unless it cannot be read.
+        let own = serde_json::json!({ "key": "AAEC\nAwQ=" });
+        assert_eq!(id(own, r"C:\a"), crx::id_of(&[0, 1, 2, 3, 4]));
+        assert_eq!(id(serde_json::json!({ "key": "?" }), r"C:\a"), id(none, r"C:\a"));
     }
     #[test]
     fn reads_store_addresses() {

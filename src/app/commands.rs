@@ -28,7 +28,7 @@ const SWITCHES: [(&str, &str); 22] = [
     ("update_extensions", "extension_updates"),
 ];
 /// Settings that need more than a switch, or that should not change by accident. The settings page opens on them.
-const SETTINGS: [&str; 66] = [
+const SETTINGS: [&str; 67] = [
     "account",
     "profiles",
     "restore",
@@ -78,6 +78,7 @@ const SETTINGS: [&str; 66] = [
     "passwords_file",
     "permissions",
     "extensions",
+    "extension_dev",
     "spelling",
     "zooms",
     "site_apps",
