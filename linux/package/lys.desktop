@@ -1,0 +1,55 @@
+[Desktop Entry]
+Type=Application
+Name=Lys
+Comment=A Linux browser with tabs sorted into spaces
+Comment[ar]=متصفح لنظام Linux بعلامات تبويب مرتبة في مساحات
+Comment[de]=Ein Linux-Browser mit Tabs, die in Bereiche sortiert sind
+Comment[es]=Un navegador para Linux con pestañas ordenadas por espacios
+Comment[fr]=Navigateur pour Linux, avec des onglets rangés par espaces
+Comment[it]=Un browser per Linux con le schede ordinate in spazi
+Comment[ja]=タブをスペースで整理する Linux 用ブラウザー
+Comment[ko]=탭을 공간별로 정리하는 Linux 브라우저
+Comment[pl]=Przeglądarka dla Linuksa z kartami ułożonymi w przestrzenie
+Comment[pt]=Um navegador para Linux com abas organizadas em espaços
+Comment[ru]=Браузер для Linux с вкладками по пространствам
+Comment[tr]=Sekmeleri alanlara ayıran bir Linux tarayıcısı
+Comment[zh]=按空间整理标签页的 Linux 浏览器
+Exec=/usr/bin/lys -- %U
+Icon=lys
+StartupWMClass=lys
+StartupNotify=true
+Categories=Network;WebBrowser;
+MimeType=text/html;application/xhtml+xml;application/pdf;x-scheme-handler/http;x-scheme-handler/https;
+Actions=new-window;new-private-window;
+
+[Desktop Action new-window]
+Name=New window
+Name[ar]=نافذة جديدة
+Name[de]=Neues Fenster
+Name[es]=Nueva ventana
+Name[fr]=Nouvelle fenêtre
+Name[it]=Nuova finestra
+Name[ja]=新しいウィンドウ
+Name[ko]=새 창
+Name[pl]=Nowe okno
+Name[pt]=Nova janela
+Name[ru]=Новое окно
+Name[tr]=Yeni pencere
+Name[zh]=新建窗口
+Exec=/usr/bin/lys --new-window
+
+[Desktop Action new-private-window]
+Name=New private window
+Name[ar]=نافذة خاصة جديدة
+Name[de]=Neues privates Fenster
+Name[es]=Nueva ventana privada
+Name[fr]=Nouvelle fenêtre privée
+Name[it]=Nuova finestra privata
+Name[ja]=新しいプライベートウィンドウ
+Name[ko]=새 비공개 창
+Name[pl]=Nowe okno prywatne
+Name[pt]=Nova janela privada
+Name[ru]=Новое приватное окно
+Name[tr]=Yeni gizli pencere
+Name[zh]=新建隐私窗口
+Exec=/usr/bin/lys --private-window
