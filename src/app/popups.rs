@@ -433,8 +433,9 @@ impl App {
     }
     fn fill_bar(&mut self, s: &str) {
         let q = s.trim().to_lowercase();
-        // The current address, untouched, gives the same suggestions as an empty field.
-        let q = if self.active_tab().is_some_and(|o| o.url.to_lowercase() == q) { String::new() } else { q };
+        // The current address, untouched, gives the same suggestions as an empty field, after the page itself.
+        let same = !q.is_empty() && self.active_tab().is_some_and(|o| o.url.to_lowercase() == q);
+        let q = if same { String::new() } else { q };
         self.bar.items = if !q.is_empty() {
             self.found_items(s, &q)
         } else if self.active_tab().is_some_and(Tab::is_home) {
@@ -443,6 +444,11 @@ impl App {
         } else {
             self.first_items()
         };
+        if same {
+            let reload = Item::new("\u{E72C}", s.trim().into(), t("reload"), Target::Run(Action::Reload));
+            self.bar.items.insert(0, reload);
+            self.bar.items.truncate(BAR_ITEMS);
+        }
     }
     /// Before anything is typed: other tabs, then common commands.
     fn first_items(&self) -> Vec<Item> {
