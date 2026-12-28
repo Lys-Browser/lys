@@ -181,6 +181,9 @@ impl App {
             };
             before.push(call("\u{E89F}", t("open_beside"), open(LinkPlace::Split)));
             before.push(call("\u{E7B3}", t("open_glance"), open(LinkPlace::Glance)));
+            if !self.private {
+                before.push(call("\u{E727}", t("open_private"), open(LinkPlace::Private)));
+            }
             if links::clean(&m.link) != m.link {
                 before.push(call("\u{E8C8}", t("copy_clean_link"), open(LinkPlace::Clipboard)));
             }

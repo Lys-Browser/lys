@@ -51,8 +51,17 @@ pub(super) struct Item {
     code: Option<QrCode>,
     /// Extension whose picture replaces the icon.
     extension: Option<String>,
-    /// Star at the end of the line, and what it does.
-    star: Option<(bool, Action)>,
+    /// Second line, under the title.
+    below: String,
+    /// Button at the end of the line, and what it does.
+    mark: Option<(Mark, Action)>,
+}
+#[derive(Clone, Copy, PartialEq)]
+enum Mark {
+    /// Star of an extension, full when it is in the toolbar.
+    Star(bool),
+    /// Cross that takes the line off the list.
+    Remove,
 }
 impl Item {
     pub fn new(icon: &'static str, title: String, detail: impl Into<String>, target: Target) -> Self {
@@ -65,7 +74,8 @@ impl Item {
             height: BAR_ROW,
             code: None,
             extension: None,
-            star: None,
+            below: String::new(),
+            mark: None,
         }
     }
     pub fn action(icon: &'static str, title: &str, detail: &str, a: Action) -> Self {
@@ -194,8 +204,8 @@ pub struct Popover {
     pub(super) selected: Option<usize>,
     /// How far a list longer than the window has moved up.
     scroll: f32,
-    /// The mouse is over the star of the selected line.
-    on_star: bool,
+    /// The mouse is over the button of the selected line.
+    on_mark: bool,
     /// Where the menu of a page opens.
     pub(super) point: (f32, f32),
     closed: Option<(PopoverKind, Instant)>,
@@ -935,14 +945,15 @@ impl App {
                     .map(|x| {
                         let done = x.saved.state == DownloadState::Done;
                         let a = if done { Action::OpenDownload(x.saved.id) } else { Action::OpenDownloads };
-                        let mut i = Item::new(
-                            "\u{E7C3}",
-                            x.saved.file_name().into(),
-                            download_detail(&x.saved),
-                            Target::Run(a),
-                        );
-                        i.progress = x.saved.progress();
-                        i
+                        let (name, detail) = (x.saved.file_name().into(), download_detail(&x.saved));
+                        let ended = x.operation.is_none();
+                        Item {
+                            progress: x.saved.progress(),
+                            height: 52.0,
+                            below: download_size(x),
+                            mark: ended.then_some((Mark::Remove, Action::ForgetDownload(x.saved.id))),
+                            ..Item::new("\u{E7C3}", name, detail, Target::Run(a))
+                        }
                     })
                     .collect();
                 if !v.is_empty() {
@@ -999,7 +1010,11 @@ impl App {
                 let open = |i: usize| {
                     let x = &self.data.extensions[i];
                     let item = Item::new("\u{EA86}", x.name.clone(), "", Target::Run(Action::OpenExtension(i)));
-                    Item { extension: Some(x.id.clone()), star: Some((x.pinned, Action::PinExtension(i))), ..item }
+                    Item {
+                        extension: Some(x.id.clone()),
+                        mark: Some((Mark::Star(x.pinned), Action::PinExtension(i))),
+                        ..item
+                    }
                 };
                 let mut v: Vec<_> = self.enabled_extensions().map(open).collect();
                 v.push(Item::separator());
@@ -1212,7 +1227,7 @@ impl App {
         let n = usable.len();
         match (k, at) {
             (27, _) => self.close_popover(),
-            (39, Some(i)) if self.popover.items[usable[i]].star.is_some() => self.press_star(usable[i]),
+            (39, Some(i)) if self.popover.items[usable[i]].mark.is_some() => self.press_mark(usable[i]),
             (13 | 32, Some(i)) => self.accept_popover(usable[i]),
             (38, i) if n > 0 => self.popover.selected = Some(usable[i.map_or(n - 1, |i| (i + n - 1) % n)]),
             (9 | 40, i) if n > 0 => self.popover.selected = Some(usable[i.map_or(0, |i| (i + 1) % n)]),
@@ -1225,20 +1240,24 @@ impl App {
         window::announce(self.popover_hwnd);
     }
     /// The list stays open, so that several can be changed.
-    fn press_star(&mut self, i: usize) {
-        let Some((_, action)) = self.popover.items[i].star else { return };
+    fn press_mark(&mut self, i: usize) {
+        let Some((_, action)) = self.popover.items[i].mark else { return };
         self.run(action);
         self.fill_popover();
+        // The line under the mouse may be another one now, or none.
+        let line = self.popover.selected.and_then(|i| self.popover.items.get(i));
+        self.popover.on_mark &= line.is_some_and(|x| x.mark.is_some());
+        self.popover.selected = self.popover.selected.filter(|_| line.is_some_and(Item::is_usable));
         redraw(self.popover_hwnd);
     }
     pub(super) fn popover_mouse(&mut self, (x, y): (f32, f32), clicked: bool) {
         let i = self.popover.at(y);
-        let on_star = x > self.popover_width() - 44.0 && i.is_some_and(|i| self.popover.items[i].star.is_some());
+        let on_mark = x > self.popover_width() - 44.0 && i.is_some_and(|i| self.popover.items[i].mark.is_some());
         match i {
-            Some(i) if clicked && on_star => self.press_star(i),
+            Some(i) if clicked && on_mark => self.press_mark(i),
             Some(i) if clicked => self.accept_popover(i),
-            _ if self.popover.selected != i || self.popover.on_star != on_star => {
-                (self.popover.selected, self.popover.on_star) = (i, on_star);
+            _ if self.popover.selected != i || self.popover.on_mark != on_mark => {
+                (self.popover.selected, self.popover.on_mark) = (i, on_mark);
                 redraw(self.popover_hwnd);
             }
             _ => {}
@@ -1283,14 +1302,20 @@ impl App {
                 let a = row(y, x.height);
                 let picture = x.extension.as_ref().and_then(|id| self.popover_icons.get(id)?.as_ref());
                 paint_item(tl, d, &c, x, a, picture);
-                if let Some((on, _)) = x.star {
-                    let b = r(a.right - 36.0, a.top + 3.0, 32.0, a.bottom - a.top - 6.0);
-                    let over = self.popover.on_star
-                        && self.popover.selected.is_some_and(|i| std::ptr::eq(&self.popover.items[i], x));
+                if let Some((mark, _)) = x.mark {
+                    let h = (a.bottom - a.top - 6.0).min(32.0);
+                    let b = r(a.right - 36.0, (a.top + a.bottom - h) / 2.0, 32.0, h);
+                    let selected = self.popover.selected.and_then(|i| self.popover.items.get(i));
+                    let over = self.popover.on_mark && selected.is_some_and(|s| std::ptr::eq(s, x));
                     if over {
                         tl.fill(b, 6.0, c.raised);
                     }
-                    tl.text(if on { "\u{E735}" } else { "\u{E734}" }, b, &d.icon, if on { c.accent } else { c.muted });
+                    let (glyph, ink) = match mark {
+                        Mark::Star(true) => ("\u{E735}", c.accent),
+                        Mark::Star(false) => ("\u{E734}", c.muted),
+                        Mark::Remove => ("\u{E711}", c.muted),
+                    };
+                    tl.text(glyph, b, &d.icon, ink);
                 }
             }
             y += x.height();
@@ -1324,11 +1349,14 @@ impl App {
                 } else {
                     format!("{}, {}", x.title, x.detail)
                 };
-                // The right arrow presses the star.
-                let name = match x.star {
-                    Some((on, _)) => format!("{name}, {}", t(if on { "extension_hide" } else { "extension_show" })),
-                    None => name,
-                };
+                let name = if x.below.is_empty() { name } else { format!("{name}, {}", x.below) };
+                // The right arrow presses the button.
+                let press = x.mark.map(|(mark, _)| match mark {
+                    Mark::Star(true) => "extension_hide",
+                    Mark::Star(false) => "extension_show",
+                    Mark::Remove => "remove_from_list",
+                });
+                let name = press.map_or(name.clone(), |p| format!("{name}, {}", t(p)));
                 let role = if x.is_usable() { Role::MenuItem } else { Role::Text };
                 let focused = self.popover.selected == Some(i);
                 let area = r(6.0, y, width - 12.0, x.height());
@@ -1415,13 +1443,31 @@ fn paint_item(tl: &Canvas, d: &Painter, c: &Theme, x: &Item, a: R, picture: Opti
         Some(b) => tl.image(b, r(a.left + 5.0, a.top + (h - 18.0) / 2.0, 18.0, 18.0), 1.0),
         None => tl.text(x.icon, r(a.left - 2.0, a.top, 32.0, h), &d.icon, c.ink),
     }
-    let star = if x.star.is_some() { 30.0 } else { 0.0 };
+    let mark = if x.mark.is_some() { 30.0 } else { 0.0 };
     let detail = if x.detail.is_empty() { 0.0 } else { (d.measure(&x.detail, &d.small) + 2.0).min(w * 0.5) };
-    tl.text(&x.title, r(a.left + 34.0, a.top, (w - detail - star - 58.0).max(1.0), h), &d.text, c.ink);
-    tl.text(&x.detail, r(a.right - detail - 12.0, a.top, detail, h), &d.small, c.muted);
+    // A second line shares the height with the first one.
+    let (top, h) = if x.below.is_empty() { (a.top, h) } else { (a.top + 5.0, 20.0) };
+    tl.text(&x.title, r(a.left + 34.0, top, (w - detail - mark - 58.0).max(1.0), h), &d.text, c.ink);
+    tl.text(&x.detail, r(a.right - detail - mark - 12.0, top, detail, h), &d.small, c.muted);
+    if !x.below.is_empty() {
+        tl.text(&x.below, r(a.left + 34.0, top + h, w - mark - 46.0, 18.0), &d.small, c.muted);
+    }
     if let Some(p) = x.progress {
         tl.fill(r(a.left + 34.0, a.bottom - 5.0, (w - 46.0) * p, 3.0), 1.5, c.accent);
     }
+}
+/// What has arrived, out of how much, and the time left.
+fn download_size(x: &Download) -> String {
+    let (s, size) = (&x.saved, |n: i64| tasks::size_text(n.max(0) as u64));
+    let mut text = if s.state != DownloadState::Done && s.total > 0 {
+        t("size_of").replace("{0}", &size(s.received)).replace("{1}", &size(s.total))
+    } else {
+        size(s.received)
+    };
+    if let Some(left) = x.time_left() {
+        text += &format!(" \u{b7} {}", t("time_left").replace("{0}", &tasks::time_text(left)));
+    }
+    text
 }
 pub(super) fn download_detail(x: &SavedDownload) -> String {
     match x.state {
@@ -1431,7 +1477,7 @@ pub(super) fn download_detail(x: &SavedDownload) -> String {
         DownloadState::Paused => t("paused"),
         DownloadState::Running => match x.progress() {
             Some(p) => format!("{} %", (p * 100.0) as u32),
-            None => format!("{:.1} MB", x.received as f32 / 1048576.0),
+            None => tasks::size_text(x.received.max(0) as u64),
         },
     }
 }

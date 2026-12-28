@@ -23,11 +23,23 @@ pub enum TabTask {
 }
 
 /// `43.1 MB`, written the way of the language.
-fn size_text(bytes: u64) -> String {
+pub(super) fn size_text(bytes: u64) -> String {
     let mega = bytes as f64 / 1048576.0;
     let (n, unit) = if mega >= 1000.0 { (mega / 1024.0, "unit_gb") } else { (mega, "unit_mb") };
+    if mega < 1.0 {
+        return t("unit_kb").replace("{0}", &(mega * 1024.0).ceil().to_string());
+    }
     let n = if n >= 100.0 { format!("{n:.0}") } else { format!("{n:.1}") };
     t(unit).replace("{0}", &n.replace('.', &t("decimal_mark")))
+}
+/// `12 min`, written the way of the language.
+pub(super) fn time_text(seconds: f64) -> String {
+    let (n, unit) = match seconds {
+        s if s < 59.5 => (s.round().max(1.0), "unit_second"),
+        s if s < 3570.0 => ((s / 60.0).round(), "unit_minute"),
+        s => ((s / 360.0).round() / 10.0, "unit_hour"),
+    };
+    t(unit).replace("{0}", &n.to_string().replace('.', &t("decimal_mark")))
 }
 
 impl App {

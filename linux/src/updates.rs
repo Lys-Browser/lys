@@ -229,8 +229,14 @@ pub fn install() -> Installed {
     let Some((_, note, package)) = read_waiting() else { return Installed::Failed };
     // On a single line.
     let note = note.replace(['\r', '\n'], " ");
+    // pkexec refuses a shell that the system does not list.
     // The other Lys gets the package through a pipe: the administrator cannot always read the files of the user.
-    let started = Command::new(ASK).args([PROGRAM, AS_ROOT]).stdin(Stdio::piped()).stdout(Stdio::null()).spawn();
+    let started = Command::new(ASK)
+        .args([PROGRAM, AS_ROOT])
+        .env("SHELL", "/bin/sh")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn();
     let Ok(mut child) = started else { return Installed::Failed };
     if let Some(mut pipe) = child.stdin.take() {
         // It breaks when the user refuses. The exit code tells.

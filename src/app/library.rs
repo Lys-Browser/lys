@@ -300,7 +300,7 @@ impl App {
         };
         let _ = engine::watch_download(&operation, id);
         window::check_download(id);
-        self.data.downloads.push(Download { saved, tab, private, operation: Some(operation) });
+        self.data.downloads.push(Download { saved, tab, private, operation: Some(operation), speed: None });
         if self.data.downloads.len() > MAX_DOWNLOADS {
             if let Some(i) = self.data.downloads.iter().position(|d| d.operation.is_none()) {
                 self.data.downloads.remove(i);
@@ -332,6 +332,7 @@ impl App {
         let d = &mut self.data.downloads[i];
         let Some(o) = &d.operation else { return };
         engine::read_download(o, &mut d.saved);
+        d.measure();
         if !d.saved.is_active() {
             d.saved.held = false;
             let (file, private) = (d.saved.clone(), d.private);

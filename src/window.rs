@@ -2,7 +2,8 @@
 use crate::{
     accessibility, account,
     app::{
-        self, Action, App, BAR_HEAD, Data, Event, Kind, MenuEntry, Tab, Target, Windows, Zone, post, post_for, post_to,
+        self, Action, App, BAR_HEAD, Data, Event, Kind, LinkPlace, MenuEntry, Tab, Target, Windows, Zone, post,
+        post_for, post_to,
     },
     backup,
     blocker::{self, BLOCKER},
@@ -250,6 +251,7 @@ fn dispatch(target: Target, e: Event) {
             open_small(url);
         }
         Event::OpenApp(url) => open_site(url),
+        Event::LinkOpened(_, url, LinkPlace::Private) => open_private(url),
         Event::Quit => {
             // Asked by the installer, which is replacing Lys already, or by the user from a command line.
             KEEPS_VERSION.store(true, Ordering::Relaxed);
@@ -393,6 +395,16 @@ fn open_small(url: String) -> Option<HWND> {
     with_app(h, |a| a.handle(Event::OpenUrl(url)));
     Some(h)
 }
+/// Opens a link of a page in a new private window.
+fn open_private(url: String) {
+    let Ok((h, maximized)) = create_window(Kind::Private, None, vec![]) else {
+        return show_error(&i18n::t("engine_error"));
+    };
+    // Before the window starts, so that it has no other tab.
+    with_app(h, |a| a.handle(Event::OpenUrl(url)));
+    show_window(h, maximized);
+    with_app(h, |a| a.start());
+}
 /// Opens a site that the user added to the Start menu, with its own icon.
 fn open_site(url: String) {
     let icon = HSTRING::from(sharing::app_icon(&url).as_os_str());
@@ -474,6 +486,8 @@ pub fn bring_to_front(h: HWND) {
     unsafe {
         if IsIconic(h).as_bool() {
             let _ = ShowWindow(h, SW_RESTORE);
+        } else if !is_visible(h) {
+            let _ = ShowWindow(h, SW_SHOW);
         }
         let _ = SetForegroundWindow(h);
     }
@@ -751,15 +765,20 @@ fn open_window(kind: Kind, saved: Option<SavedWindow>, moved: Vec<Tab>) -> Resul
 }
 fn show_window(h: HWND, maximized: bool) {
     unsafe {
-        let _ = ShowWindow(h, if maximized { SW_SHOWMAXIMIZED } else { SW_SHOW });
+        let how = if maximized { SW_SHOWMAXIMIZED } else { SW_SHOW };
+        let _ = ShowWindow(h, how);
+        // The first call obeys the program that started Lys, which may have asked for a hidden window.
+        if !is_visible(h) {
+            let _ = ShowWindow(h, how);
+        }
         FRONT.set(h);
         let _ = UpdateWindow(h);
     }
 }
 /// The window is not on screen yet. The second value is true when it has to fill it.
 fn create_window(kind: Kind, saved: Option<SavedWindow>, moved: Vec<Tab>) -> Result<(HWND, bool)> {
-    // The last normal window was closed while private ones were open: it comes back as it was.
-    let previous = || with_data(|d| d.last_window.take()).filter(|_| kind == Kind::Normal);
+    // The last normal window was closed while private or small ones were open.
+    let previous = || with_data(|d| d.reopen_window()).filter(|_| kind == Kind::Normal);
     let saved = match saved {
         Some(w) => w,
         None if kind == Kind::Normal && front_normal().is_none() => previous().unwrap_or_default(),

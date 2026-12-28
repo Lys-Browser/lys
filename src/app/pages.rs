@@ -380,7 +380,7 @@ impl App {
         self.update_tiles();
         self.refresh_lists(HISTORY_URL);
     }
-    fn download_message(&mut self, key: &str, id: u64) {
+    pub(super) fn download_message(&mut self, key: &str, id: u64) {
         if key == "clear_list" {
             let private = self.private;
             self.data.downloads.retain(|d| d.operation.is_some() || d.private != private);

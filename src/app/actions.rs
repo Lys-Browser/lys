@@ -380,6 +380,11 @@ impl App {
             Action::OpenExtension(i) => self.open_extension(i),
             Action::OpenExtensionOptions(i) => self.open_options(i),
             Action::PinExtension(i) => self.pin_extension(i),
+            Action::ForgetDownload(id) => self.download_message("remove", id),
+            Action::RemoveSiteApp(i) => {
+                self.remove_site(i);
+                self.say("\u{E73E}", "site_removed", vec![]);
+            }
             Action::ManageExtensions => self.open_settings("extensions"),
             Action::GetExtension => self.get_extension(),
             Action::AddExtension => self.add_extension(),

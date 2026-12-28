@@ -164,6 +164,10 @@ impl App {
             let state = if now[key] == true { "is_on" } else { "is_off" };
             add(setting, t(title), t(state), Action::ToggleSetting(key));
         }
+        for (i, a) in self.data.settings.site_apps.iter().enumerate() {
+            let title = t("uninstall").replace("{0}", &a.name);
+            add("\u{E74D}", title, host(&a.url).to_string(), Action::RemoveSiteApp(i));
+        }
         for title in SETTINGS.into_iter().filter(|x| *x != "account" || !self.accounts_closed()) {
             add(setting, t(title), t("settings"), Action::ShowSetting(title));
         }

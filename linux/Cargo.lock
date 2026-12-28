@@ -1869,7 +1869,7 @@ dependencies = [
 
 [[package]]
 name = "lys-linux"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "accesskit",
  "accesskit_unix",

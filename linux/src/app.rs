@@ -218,6 +218,10 @@ pub enum Action {
     ToggleFavoritesBar,
     ToggleTabsTop,
     OpenDownload(u64),
+    /// Takes a download off the list, and keeps its file.
+    ForgetDownload(u64),
+    /// Uninstalls a site added as an app, by its place in the settings.
+    RemoveSiteApp(usize),
     TogglePopover(PopoverKind),
     ToggleBlocker,
     /// Lets the user point at a part of the page, which then stays hidden.
@@ -420,8 +424,6 @@ pub enum Event {
     PageWanted(String),
     OpenPage(&'static str),
     LeaveSmall,
-    /// Brings a window to the front.
-    Show,
     NewWindow(bool),
     ReopenWindow(SavedWindow),
     /// The tab goes to the given window, or to a new one, at this point of the screen.
@@ -541,6 +543,8 @@ impl Event {
 pub enum LinkPlace {
     Split,
     Glance,
+    /// A new private window.
+    Private,
     /// Copied without its trackers.
     Clipboard,
 }
@@ -561,7 +565,7 @@ pub enum Target {
 static QUEUE: Mutex<VecDeque<(Target, Event)>> = Mutex::new(VecDeque::new());
 pub fn post(e: Event) {
     let target = match &e {
-        Event::OpenUrl(_) | Event::PageWanted(_) | Event::OpenPage(_) | Event::Show => Target::Normal,
+        Event::OpenUrl(_) | Event::PageWanted(_) | Event::OpenPage(_) => Target::Normal,
         e => e.tab().map_or(Target::Front, Target::Tab),
     };
     push(target, e);
@@ -1439,7 +1443,6 @@ impl App {
         match e {
             // These concern the whole app, so the `window` module handles them.
             Event::EnvironmentReady(_)
-            | Event::Show
             | Event::NewWindow(_)
             | Event::ReopenWindow(_)
             | Event::MoveTab(..)

@@ -175,7 +175,7 @@ dialog .actions{justify-content:flex-end;margin-top:8px}
 #toast:not(:has(button)){padding-inline-end:20px}
 #toast .link{margin:0 8px;font-weight:600}
 #toast .link::after{background:var(--base)}
-#picked{position:fixed;z-index:7;left:50%;bottom:28px;translate:-50% 0;display:flex;align-items:center;gap:8px;padding-block:8px;padding-inline:20px 8px;border-radius:16px;background:var(--float);box-shadow:0 0 0 1px var(--line),0 12px 32px #0004;white-space:nowrap}
+#picked{position:fixed;z-index:7;left:50%;bottom:28px;translate:-50% 0;box-sizing:border-box;width:max-content;max-width:calc(100vw - 32px);display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-block:8px;padding-inline:20px 8px;border-radius:16px;background:var(--float);box-shadow:0 0 0 1px var(--line),0 12px 32px #0004;white-space:nowrap}
 #picked.new{animation:up .35s var(--spring)}
 #picked span{margin-inline-end:8px;font-weight:500}
 
