@@ -61,6 +61,12 @@ pub enum Closed {
     Space(DeletedSpace),
 }
 
+/// Only pinned tabs stay in the window, for those who start with a new tab. Returns the others, which can be reopened.
+fn keep_pinned(w: &mut SavedWindow) -> Vec<Closed> {
+    let (pinned, others): (Vec<_>, Vec<_>) = std::mem::take(&mut w.tabs).into_iter().partition(|o| o.pinned || o.kept);
+    (w.tabs, w.active) = (pinned, 0);
+    others.into_iter().filter(|o| o.url.starts_with("http")).rev().map(Closed::Tab).collect()
+}
 /// Drops what no longer fits together: folders inside themselves, and split views with a single tab.
 fn check_groups(w: &mut SavedWindow, spaces: usize) {
     let parents: HashMap<u64, u64> = w.folders.iter().map(|f| (f.id, f.parent)).collect();
@@ -137,6 +143,41 @@ pub(super) struct Download {
     pub private: bool,
     /// Present while the engine is still writing the file.
     pub operation: Option<ICoreWebView2DownloadOperation>,
+    pub speed: Option<Speed>,
+}
+
+/// How fast a download goes, from two looks at it.
+pub(super) struct Speed {
+    at: Instant,
+    received: i64,
+    /// Bytes per second, zero until the second look.
+    rate: f64,
+}
+impl Download {
+    /// Compares what has arrived with the last time.
+    pub fn measure(&mut self) {
+        if self.saved.state != DownloadState::Running {
+            self.speed = None;
+            return;
+        }
+        let received = self.saved.received;
+        let Some(s) = &mut self.speed else {
+            self.speed = Some(Speed { at: Instant::now(), received, rate: 0.0 });
+            return;
+        };
+        let time = s.at.elapsed().as_secs_f64();
+        if time >= 0.4 {
+            let rate = (received - s.received).max(0) as f64 / time;
+            // The last seconds count more, without making the time left jump.
+            let rate = if s.rate > 0.0 { s.rate * 0.7 + rate * 0.3 } else { rate };
+            *s = Speed { at: Instant::now(), received, rate };
+        }
+    }
+    /// Seconds left at this speed, when the size is known.
+    pub fn time_left(&self) -> Option<f64> {
+        let s = self.speed.as_ref().filter(|s| s.rate > 0.0 && self.saved.total > 0)?;
+        Some((self.saved.total - self.saved.received).max(0) as f64 / s.rate).filter(|t| *t < 360_000.0)
+    }
 }
 
 pub(super) struct Lingering {
@@ -146,6 +187,15 @@ pub(super) struct Lingering {
 }
 
 impl Data {
+    /// The last normal window, closed while others kept Lys running. It comes back as it does when Lys starts.
+    pub fn reopen_window(&mut self) -> Option<SavedWindow> {
+        let mut w = self.last_window.take()?;
+        if self.settings.startup == "new" {
+            self.closed.extend(keep_pinned(&mut w));
+            check_groups(&mut w, self.spaces.len());
+        }
+        Some(w)
+    }
     /// Reads the saved files. Also returns the windows to open, at least one.
     pub fn load(s: Session) -> (Self, Vec<SavedWindow>) {
         // Kinds of items whose file is missing or damaged, which is not the same as empty.
@@ -179,11 +229,9 @@ impl Data {
             // Only pinned tabs come back, in a single window. The others can still be reopened.
             let (mut tabs, mut folders) = (vec![], vec![]);
             for w in &mut windows {
-                let (pinned, others): (Vec<_>, Vec<_>) =
-                    std::mem::take(&mut w.tabs).into_iter().partition(|o| o.pinned || o.kept);
-                tabs.extend(pinned);
+                closed.extend(keep_pinned(w));
+                tabs.append(&mut w.tabs);
                 folders.append(&mut w.folders);
-                closed.extend(others.into_iter().filter(|o| o.url.starts_with("http")).rev().map(Closed::Tab));
             }
             windows.truncate(1);
             (windows[0].tabs, windows[0].folders, windows[0].active) = (tabs, folders, 0);
@@ -214,7 +262,7 @@ impl Data {
             if saved.is_active() {
                 saved.state = DownloadState::Stopped;
             }
-            Download { saved, tab: 0, private: false, operation: None }
+            Download { saved, tab: 0, private: false, operation: None, speed: None }
         });
         let mut logins = passwords::load();
         let engine_passwords_read = !s.settings.passwords_moved && passwords::take_from_engine(&mut logins);

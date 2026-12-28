@@ -2,8 +2,8 @@
 use crate::{
     accessibility, account,
     app::{
-        self, Action, App, BAR_HEAD, Data, Event, Kind, MenuEntry, Tab, Target, UpdateStep, Windows, Zone, post,
-        post_to,
+        self, Action, App, BAR_HEAD, Data, Event, Kind, LinkPlace, MenuEntry, Tab, Target, UpdateStep, Windows, Zone,
+        post, post_to,
     },
     backup,
     blocker::{self, BLOCKER},
@@ -260,6 +260,7 @@ fn dispatch(target: Target, e: Event) {
             open_small(url, place::ID);
         }
         Event::OpenApp(url) => open_site(url),
+        Event::LinkOpened(_, url, LinkPlace::Private) => open_private(url),
         Event::Quit => {
             // Asked by the user from a command line.
             if !ask_to_leave(None) {
@@ -410,6 +411,17 @@ fn open_small(url: String, class: &str) -> Option<Handle> {
     Some(h)
 }
 
+/// Opens a link of a page in a new private window.
+fn open_private(url: String) {
+    let Ok((h, maximized)) = create_window(Kind::Private, None, vec![], place::ID) else {
+        return show_error(&i18n::t("engine_error"));
+    };
+    // Before the window starts, so that it has no other tab.
+    with_app(h, |a| a.handle(Event::OpenUrl(url)));
+    show_window(h, maximized);
+    with_app(h, |a| a.start());
+}
+
 /// Opens a site that the user added to the menu of the desktop, with its own icon.
 fn open_site(url: String) {
     let icon = std::fs::read(sharing::app_icon(&url)).ok();
@@ -539,12 +551,11 @@ pub fn opened_again(args: Vec<String>) {
     }
     if r.private_window {
         post(Event::NewWindow(true));
-    } else if r.new_window {
-        post(Event::NewWindow(false));
     } else if let Some(url) = r.site_app {
         post(Event::OpenApp(url));
-    } else if r.urls.is_empty() {
-        post(Event::Show);
+    } else if r.new_window || r.urls.is_empty() {
+        // A desktop starts Lys again when its icon gets a middle click, to have another window.
+        post(Event::NewWindow(false));
     }
     for u in r.urls {
         post(Event::OpenUrl(u));
@@ -958,8 +969,8 @@ fn show_window(h: Handle, maximized: bool) {
 }
 /// The window is not on screen yet. The second value is true when it has to fill it.
 fn create_window(kind: Kind, saved: Option<SavedWindow>, moved: Vec<Tab>, class: &str) -> Outcome<(Handle, bool)> {
-    // The last normal window was closed while private ones were open: it comes back as it was.
-    let previous = || with_data(|d| d.last_window.take()).filter(|_| kind == Kind::Normal);
+    // The last normal window was closed while private or small ones were open.
+    let previous = || with_data(|d| d.reopen_window()).filter(|_| kind == Kind::Normal);
     let saved = match saved {
         Some(w) => w,
         None if kind == Kind::Normal && front_normal().is_none() => previous().unwrap_or_default(),
@@ -1437,7 +1448,7 @@ fn handle_event(e: XEvent, keyboard: &mut Keyboard) {
         // From an empty part of the window to one of its pages.
         XEvent::LeaveNotify(e) if e.mode == NotifyMode::NORMAL => left(Handle(e.event)),
         XEvent::SelectionRequest(e) => x11::give(&e),
-        XEvent::SelectionClear(_) => x11::forget_copied(),
+        XEvent::SelectionClear(e) => x11::forget_copied(e.selection),
         XEvent::XkbNewKeyboardNotify(_) | XEvent::XkbMapNotify(_) => keyboard.changed(),
         _ => {}
     }
@@ -1633,6 +1644,8 @@ fn button_released(e: &ButtonReleaseEvent) {
                     }
                     Some(Zone::Favorite(i)) => post_to(main, Event::Action(Action::OpenFavoriteInTab(i))),
                     Some(Zone::HomeTile(i)) => post_to(main, Event::Action(Action::OpenTileInTab(i))),
+                    Some(Zone::Address) => paste_selection_in(main, Action::FocusAddress),
+                    Some(Zone::HomeSearch) => paste_selection_in(main, Action::FocusSearch),
                     _ => {}
                 },
                 3 => match with_app(main, |a| (a.hit_test(x, y), a.is_caption(x, y))) {
@@ -1646,6 +1659,9 @@ fn button_released(e: &ButtonReleaseEvent) {
         Some(Part::Bar) => {
             let was_in =
                 edit_of(h).is_some_and(|edit| with_edit(edit, |x| std::mem::take(&mut x.dragging)) == Some(true));
+            if was_in {
+                keep_selection(h);
+            }
             if e.detail == 3 && edit_rect(h).is_some_and(|a| is_in(h, &a, at)) {
                 open_edit_menu(h, on_screen);
             } else if e.detail == 1 && !was_in {
@@ -1924,18 +1940,47 @@ fn edit_pressed(bar: Handle, at: (i32, i32), button: u8) {
     }
     let Some((edit, place)) = edit_at(bar, at) else { return };
     let double = button == 1 && is_double(at.0, at.1);
+    let pasted = if button == 2 { selected_text() } else { None };
     with_edit(edit, |e| {
         let (from, to) = e.field.range();
+        // The whole address, selected when the field opens, is replaced.
+        if button == 2 && (from, to) != (0, e.field.text.len()) {
+            e.field.go(place, false);
+        }
         if double {
             e.field.select_word(place);
         } else if button == 1 {
             e.field.go(place, is_shift_held());
             e.dragging = true;
-        } else if place < from || place > to {
+        } else if button == 3 && (place < from || place > to) {
             e.field.go(place, false);
         }
     });
-    blink(bar);
+    if double {
+        keep_selection(bar);
+    }
+    match pasted {
+        Some(text) => write_edit(bar, edit, &text),
+        None => blink(bar),
+    }
+}
+/// What the user selects in a field can be pasted with the middle button.
+fn keep_selection(bar: Handle) {
+    let text = edit_of(bar).and_then(|edit| with_edit(edit, |e| e.field.selected().to_string()));
+    if let Some(text) = text.filter(|t| !t.is_empty()) {
+        x11::select_text(x11::top(bar), &text);
+    }
+}
+/// Opens the field with this action, and writes the last selected text in it.
+fn paste_selection_in(main: Handle, open: Action) {
+    let Some(text) = selected_text() else { return };
+    let bar = with_app(main, |a| {
+        a.handle(Event::Action(open));
+        (a.bar_hwnd, a.edit)
+    });
+    if let Some((bar, edit)) = bar.filter(|b| x11::is_shown(b.0)) {
+        write_edit(bar, edit, &text);
+    }
 }
 fn edit_dragged(bar: Handle, at: (i32, i32)) {
     if let Some((edit, place)) = edit_at(bar, at) {
@@ -1949,6 +1994,7 @@ fn edit_key(bar: Handle, k: KeyCode, text: &str) {
         return post_to(bar, Event::BarKey(k.0));
     }
     let Some(edit) = edit_of(bar) else { return };
+    let before = with_edit(edit, |e| e.field.range());
     let letter = if ctrl && !alt { k.0 as u8 as char } else { ' ' };
     match k {
         _ if letter == 'A' => select_all(edit),
@@ -1976,6 +2022,9 @@ fn edit_key(bar: Handle, k: KeyCode, text: &str) {
         }
         _ => {}
     }
+    if with_edit(edit, |e| e.field.range()) != before {
+        keep_selection(bar);
+    }
     blink(bar);
 }
 fn copy_edit(bar: Handle, edit: Handle, cut: bool) {
@@ -1989,9 +2038,12 @@ fn copy_edit(bar: Handle, edit: Handle, cut: bool) {
 }
 fn paste_edit(bar: Handle, edit: Handle) {
     if let Some(text) = copied_text() {
-        with_edit(edit, |e| e.field.insert(&text));
-        edited(bar);
+        write_edit(bar, edit, &text);
     }
+}
+fn write_edit(bar: Handle, edit: Handle, text: &str) {
+    with_edit(edit, |e| e.field.insert(text));
+    edited(bar);
 }
 pub fn show_bar(a: &mut App, text: &str, ink: Color, muted: Color, accent: Color) {
     let placeholder = a.placeholder();
@@ -2223,7 +2275,14 @@ pub fn copy_picture(h: Handle, png: &[u8]) -> Outcome {
 }
 /// Copied text on one line, if there is any.
 pub fn copied_text() -> Option<String> {
-    let text: String = x11::copied_text(FRONT.get())?.chars().take(8000).collect();
+    one_line(x11::copied_text(FRONT.get())?)
+}
+/// The same with the last text selected anywhere.
+fn selected_text() -> Option<String> {
+    one_line(x11::selected_text(FRONT.get())?)
+}
+fn one_line(text: String) -> Option<String> {
+    let text: String = text.chars().take(8000).collect();
     Some(text.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|s| !s.is_empty())
 }
 

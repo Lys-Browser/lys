@@ -230,6 +230,10 @@ pub enum Action {
     ToggleFavoritesBar,
     ToggleTabsTop,
     OpenDownload(u64),
+    /// Takes a download off the list, and keeps its file.
+    ForgetDownload(u64),
+    /// Uninstalls a site added as an app, by its place in the settings.
+    RemoveSiteApp(usize),
     TogglePopover(PopoverKind),
     ToggleBlocker,
     /// Lets the user point at a part of the page, which then stays hidden.
@@ -557,6 +561,8 @@ impl Event {
 pub enum LinkPlace {
     Split,
     Glance,
+    /// A new private window.
+    Private,
     /// Copied without its trackers.
     Clipboard,
 }

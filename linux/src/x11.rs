@@ -10,6 +10,7 @@ use std::{
         OnceLock,
         atomic::{AtomicU32, Ordering},
     },
+    thread::LocalKey,
     time::{Duration, Instant},
 };
 use x11rb::{
@@ -137,6 +138,8 @@ thread_local! {
     static WINDOWS: RefCell<HashMap<Handle, Win>> = RefCell::default();
     static CURSORS: RefCell<HashMap<&'static str, Cursor>> = RefCell::default();
     static COPIED: RefCell<Copied> = RefCell::default();
+    /// Last text selected with the mouse or the keyboard, for the middle button.
+    static SELECTED: RefCell<Copied> = RefCell::default();
     /// Events that were read while waiting for another one.
     static LATER: RefCell<VecDeque<Event>> = const { RefCell::new(VecDeque::new()) };
 }
@@ -779,9 +782,18 @@ pub fn has_events() -> bool {
 }
 
 // Clipboard
+/// What Lys gives for this selection of the desktop.
+fn held(selection: Atom) -> &'static LocalKey<RefCell<Copied>> {
+    if selection == u32::from(AtomEnum::PRIMARY) { &SELECTED } else { &COPIED }
+}
 fn own(h: Handle, copied: Copied) {
     COPIED.set(copied);
     let _ = server().c.set_selection_owner(h.0, server().atoms.CLIPBOARD, CURRENT_TIME);
+}
+/// Keeps the text that was just selected, which the middle button pastes anywhere.
+pub fn select_text(h: Handle, text: &str) {
+    SELECTED.set(Copied { text: text.into(), ..Default::default() });
+    let _ = server().c.set_selection_owner(h.0, AtomEnum::PRIMARY.into(), CURRENT_TIME);
 }
 /// `secret` asks the clipboard managers not to keep it.
 pub fn copy_text(h: Handle, text: &str, secret: bool) {
@@ -790,21 +802,28 @@ pub fn copy_text(h: Handle, text: &str, secret: bool) {
 pub fn copy_picture(h: Handle, png: &[u8]) {
     own(h, Copied { picture: png.into(), ..Default::default() });
 }
-/// Another program copied something.
-pub fn forget_copied() {
-    COPIED.take();
+/// Another program copied or selected something.
+pub fn forget_copied(selection: Atom) {
+    held(selection).take();
 }
 /// Reads the copied text, which another program may take a moment to send.
 pub fn copied_text(h: Handle) -> Option<String> {
+    read_text(h, server().atoms.CLIPBOARD)
+}
+/// The same with the last selected text.
+pub fn selected_text(h: Handle) -> Option<String> {
+    read_text(h, AtomEnum::PRIMARY.into())
+}
+fn read_text(h: Handle, selection: Atom) -> Option<String> {
     let (s, a) = (server(), &server().atoms);
-    let owner = s.c.get_selection_owner(a.CLIPBOARD).ok()?.reply().ok()?.owner;
+    let owner = s.c.get_selection_owner(selection).ok()?.reply().ok()?.owner;
     if owner == NONE {
         return None;
     }
     if exists(Handle(owner)) {
-        return COPIED.with_borrow(|c| Some(c.text.clone()).filter(|t| !t.is_empty()));
+        return held(selection).with_borrow(|c| Some(c.text.clone()).filter(|t| !t.is_empty()));
     }
-    s.c.convert_selection(h.0, a.CLIPBOARD, a.UTF8_STRING, a.LYS_PASTE, CURRENT_TIME).ok()?;
+    s.c.convert_selection(h.0, selection, a.UTF8_STRING, a.LYS_PASTE, CURRENT_TIME).ok()?;
     s.c.flush().ok()?;
     let start = Instant::now();
     while start.elapsed() < Duration::from_millis(400) {
@@ -826,7 +845,7 @@ pub fn copied_text(h: Handle) -> Option<String> {
 pub fn give(e: &SelectionRequestEvent) {
     let (s, a, set) = (server(), &server().atoms, PropMode::REPLACE);
     let place = if e.property == NONE { e.target } else { e.property };
-    let done = COPIED.with_borrow(|c| {
+    let done = held(e.selection).with_borrow(|c| {
         let is_text = c.picture.is_empty();
         if e.target == a.TARGETS {
             let mut v = vec![a.TARGETS, if is_text { a.UTF8_STRING } else { a.PNG }];

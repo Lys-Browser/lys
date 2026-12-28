@@ -9,7 +9,11 @@ const finish=()=>send('finish');
 const day=date=>new Date(date+'T12:00').toLocaleDateString(lang,{dateStyle:'long'});
 
 /* Every version, the newest first. A section is a title, then [glyph, title, text]. */
-const releases=()=>[{version:'0.6.0',date:'2026-12-26',text:[T.news8_text],sections:[
+const releases=()=>[{version:'0.6.1',date:'2026-12-28',text:[T.news9_text],sections:[
+  [T.news_everyday,['\uE896',T.downloads,T.news_downloads],['\uE734',T.favorites,T.news_select],['\uE727',T.private_window,T.news_private_link],['\uE71D',T.site_apps,T.news_uninstall]],
+  ['Linux',['\uE8B0',T.news_middle,T.news_middle_text]],
+  [T.news_fixes,['\uE7E8',T.startup,T.news_startup],['\uE8A7',T.news_hidden,T.news_hidden_text],['\uE72C',T.reload,T.news_reload]],
+]},{version:'0.6.0',date:'2026-12-26',text:[T.news8_text],sections:[
   [T.extensions,['\uEA86',T.extension_dev,T.news_extensions]],
   [T.privacy,['\uE716',T.count,T.news_count]],
   [T.news_fixes,['\uE710',T.new_tab,T.news_new_tab],['\uE734',T.favorites,T.news_favorites]],

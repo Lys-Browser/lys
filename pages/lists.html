@@ -15,6 +15,9 @@ const siteRow=(x,before,tools,entries,folder)=>{
     el('span',{class:'t'},el('b',null,x.title||host(x.url)),el('small',null,folder&&folder+' · ',x.url.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''),x.tags?.length>0&&el('span',{class:'tags'},x.tags.map(n=>el('span',null,n))))));
   return el('li',{'data-key':x.url,oncontextmenu:e=>{e.preventDefault();menu(e,entries())}},before,go,el('span',{class:'tools'},tools,round('\uE712',T.more,e=>menu(e,entries()))));
 };
+/* Box that selects a row, for the bar at the bottom. */
+const picker=x=>el('input',{type:'checkbox',checked:picked.has(x.url),'aria-label':T.select,onchange:e=>{
+  picked[e.target.checked?'add':'delete'](x.url);e.target.closest('li').classList.toggle('on',e.target.checked);selection()}});
 const within=(folder,path)=>path.every((n,i)=>folder[i]===n),pathName=p=>p.join(' / ');
 const nothing=()=>empty('\uE721',T.no_results,T.no_results_hint);
 
@@ -47,8 +50,7 @@ const pages={
       for(const x of v.slice(0,shown)){
         const g=dayName(x.time);
         if(g!==last){out.append(el('h2',null,g),ul=el('ul'));last=g}
-        const box=el('input',{type:'checkbox',checked:picked.has(x.url),'aria-label':T.select,onchange:()=>{picked[box.checked?'add':'delete'](x.url);li.classList.toggle('on',box.checked);selection()}});
-        const li=siteRow(x,box,round('\uE711',T.remove,()=>this.remove([x])),()=>[
+        const li=siteRow(x,picker(x),round('\uE711',T.remove,()=>this.remove([x])),()=>[
           ['\uE8A7',T.open_in_new_tab,()=>send('open_background',x.url)],['\uE8C8',T.copy_link,()=>copy(x.url)],
           ['\uE774',T.more_from_site,()=>{search.value=host(x.url);search.dispatchEvent(new Event('input'))}],null,['\uE74D',T.remove,()=>this.remove([x]),'danger']]);
         li.classList.toggle('on',picked.has(x.url));
@@ -82,6 +84,7 @@ const pages={
       }});
       document.body.append(this.file);
       $('intro').append(el('p',{class:'intro'},T.favorites_intro));
+      this.scrolling();
     },
     draw(){
       const folders=this.folders();
@@ -93,16 +96,21 @@ const pages={
       const path=this.path()||[],tag=view[0]==='#'&&view.slice(1),v=items.filter(x=>(tag?x.tags.includes(tag):within(x.folder,path))&&matches(x));
       if(!v.length)return nothing();
       const sortable=!search.value.trim();
-      return el('ul',null,v.slice(0,shown).map((x,k)=>{
-        const i=items.indexOf(x),grip=sortable&&el('i',{class:'grip','aria-hidden':'true'},'\uE76F');
-        const li=siteRow(x,grip,[round('\uE70F',T.edit,()=>this.edit(x)),round('\uE711',T.remove,()=>this.remove(x))],()=>[
+      this.rows=(from,to)=>v.slice(from,to).map((x,n)=>{
+        const k=from+n,grip=sortable&&el('i',{class:'grip','aria-hidden':'true'},'\uE76F');
+        const li=siteRow(x,[grip,picker(x)],[round('\uE70F',T.edit,()=>this.edit(x)),round('\uE711',T.remove,()=>this.remove([x]))],()=>[
           ['\uE8A7',T.open_in_new_tab,()=>send('open_background',x.url)],['\uE8C8',T.copy_link,()=>copy(x.url)],['\uE70F',T.edit,()=>this.edit(x)],
-          ...sortable?[null,...k?[['\uE74A',T.move_up,()=>this.move(i,items.indexOf(v[k-1]))]]:[],...k<v.length-1?[['\uE74B',T.move_down,()=>this.move(i,items.indexOf(v[k+1]))]]:[]]:[],
-          null,['\uE74D',T.remove,()=>this.remove(x),'danger']],x.folder.length>path.length&&pathName(x.folder));
-        if(sortable)this.dragging(li,i);
+          ...sortable?[null,...k?[['\uE74A',T.move_up,()=>this.move([x],v[k-1])]]:[],...k<v.length-1?[['\uE74B',T.move_down,()=>this.move([x],v[k+1],true)]]:[]]:[],
+          null,['\uE74D',T.remove,()=>this.remove([x]),'danger']],x.folder.length>path.length&&pathName(x.folder));
+        li.classList.toggle('on',picked.has(x.url));
+        if(sortable)this.dragging(li,x);
         return li;
-      }));
+      });
+      this.listed=v;
+      return el('ul',null,this.rows(0,shown));
     },
+    /* The rows on screen stay, as one of them may be dragged. */
+    more(){$('list').querySelector('ul')?.append(...this.rows(shown-STEP,shown))},
     path(){return view==='all'||view[0]==='#'?null:JSON.parse(view)},
     /* Folders come from the favorites themselves, parents first. */
     folders(){
@@ -130,10 +138,11 @@ const pages={
     /* Dropping a favorite on a folder of the sidebar moves it there. */
     target(b,path){
       if(path.length)b.oncontextmenu=e=>{e.preventDefault();menu(e,this.folderMenu(path))};
-      b.ondragover=e=>{if(this.from==null)return;e.preventDefault();b.classList.add('into')};
+      b.ondragenter=b.ondragover=e=>{if(!this.dragged)return;e.preventDefault();b.classList.add('into')};
       b.ondragleave=()=>b.classList.remove('into');
-      b.ondrop=e=>{e.preventDefault();if(this.from==null)return;const i=this.from;this.from=null;save(items.map((x,k)=>k===i?{...x,folder:path}:x))};
+      b.ondrop=e=>{e.preventDefault();const v=this.dragged;this.dragged=null;if(v)this.fileIn(v,path)};
     },
+    fileIn(v,path){save(items.map(x=>v.includes(x)?{...x,folder:path}:x));picked.clear();selection();draw()},
     /* Folder of a link in an exported bookmarks file. The bar itself is not a folder. */
     folderOf(a){
       const path=[];
@@ -144,38 +153,83 @@ const pages={
       }
       return path;
     },
-    dragging(li,i){
+    /* Dragging a selected favorite takes the whole selection along. */
+    dragging(li,x){
       li.draggable=true;
       const clean=()=>document.querySelectorAll('.before,.after,.drag').forEach(e=>e.classList.remove('before','after','drag'));
-      li.ondragstart=e=>{this.from=i;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',items[i].url);li.classList.add('drag')};
-      li.ondragover=e=>{
-        if(this.from==null)return;
+      li.ondragstart=e=>{
+        this.dragged=picked.has(x.url)?items.filter(y=>picked.has(y.url)):[x];
+        e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',x.url);
+        const urls=new Set(this.dragged.map(y=>y.url));
+        for(const row of $('list').querySelectorAll('li'))row.classList.toggle('drag',urls.has(row.dataset.key));
+      };
+      const below=e=>{const r=li.getBoundingClientRect();return e.clientY>r.top+r.height/2};
+      // Accepted from the first event, or a quick drop on a new row is refused.
+      li.ondragenter=li.ondragover=e=>{
+        if(!this.dragged)return;
         e.preventDefault();
-        const r=li.getBoundingClientRect(),after=e.clientY>r.top+r.height/2;
+        const after=below(e);
         li.classList.toggle('after',after);li.classList.toggle('before',!after);
       };
       li.ondragleave=()=>li.classList.remove('before','after');
       li.ondrop=e=>{
-        e.preventDefault();if(this.from==null)return;
-        const to=i+(li.classList.contains('after')?1:0);clean();
-        this.move(this.from,to>this.from?to-1:to);this.from=null;
+        e.preventDefault();const v=this.dragged,after=below(e);
+        clean();this.dragged=null;if(v)this.move(v,x,after);
       };
-      li.ondragend=()=>{clean();this.from=null};
+      li.ondragend=()=>{clean();this.dragged=null};
     },
-    move(from,to){if(from===to)return;const v=[...items];v.splice(to,0,v.splice(from,1)[0]);save(v)},
-    remove(x){const old=items;save(items.filter(y=>y.url!==x.url));toast(T.removed,()=>save(old))},
-    edit(x){
-      const title=el('input',{type:'text',value:x?.title||'',maxlength:'200'}),url=el('input',{type:'text',value:x?.url||'',placeholder:'https://',spellcheck:'false'}),error=el('span',{class:'error',role:'alert'});
-      const tags=el('input',{type:'text',value:(x?.tags||[]).join(', '),maxlength:'300',placeholder:T.keywords_hint,spellcheck:'false'});
+    /* Near the top or the bottom, the list scrolls by itself, faster close to the edge. */
+    scrolling(){
+      let y=0,last=0,running=false;
+      const step=now=>{
+        if(!this.dragged)return running=false;
+        const top=document.querySelector('.top').getBoundingClientRect().bottom+64,bottom=innerHeight-88;
+        const part=y<top?Math.max(-1,(y-top)/96):y>bottom?Math.min(1,(y-bottom)/88):0;
+        scrollBy({top:part*Math.min(50,now-last)*1.4,behavior:'instant'});
+        last=now;requestAnimationFrame(step);
+      };
+      addEventListener('dragover',e=>{
+        if(!this.dragged)return;
+        // Folders are on the side, and do not move.
+        y=e.target.closest?.('aside')?innerHeight/2:e.clientY;
+        if(!running){running=true;last=performance.now();requestAnimationFrame(step)}
+      });
+      // The row that was dragged may be gone, and then nothing tells that it was dropped.
+      addEventListener('pointermove',()=>this.dragged=null);
+    },
+    /* Puts these favorites before another one, or after it. */
+    move(v,x,after){
+      if(v.includes(x))return;
+      const rest=items.filter(y=>!v.includes(y));
+      rest.splice(rest.indexOf(x)+(after?1:0),0,...v);
+      save(rest);
+    },
+    remove(v){
+      const old=items;v.forEach(x=>picked.delete(x.url));
+      save(items.filter(x=>!v.includes(x)));selection();
+      toast(v.length>1?fmt(T.removed_count,number.format(v.length)):T.removed,()=>save(old));
+    },
+    /* Buttons of the bar at the bottom, between those that every list has. */
+    barButtons(v){
+      return [button(T.select_all,()=>{this.listed.forEach(x=>picked.add(x.url));selection();draw()},{class:'quiet'}),
+        button(T.move_to,()=>{const f=this.folderField(this.path()||[]);dialog(T.move_to,f.field,T.save,()=>this.fileIn(v(),f.read()))})];
+    },
+    /* Choice of a folder, or of a new one. */
+    folderField(path){
       const name=el('input',{type:'text',maxlength:'80','aria-label':T.folder_name,placeholder:T.folder_name,hidden:true});
       const folder=el('select',{onchange:()=>{name.hidden=folder.value!=='new';if(!name.hidden)name.focus()}},
         [['[]',T.no_folder],...this.folders().map(f=>[f.id,pathName(f.path)]),['new',T.new_folder]].map(([v,t])=>el('option',{value:v},t)));
-      folder.value=JSON.stringify(x?x.folder:this.path()||[]);
-      dialog(x?T.edit_favorite:T.add_favorite,[el('label',{class:'field'},T.title,title),el('label',{class:'field'},T.address,url,error),el('label',{class:'field'},T.folder,folder,name),el('label',{class:'field'},T.keywords,tags)],T.save,()=>{
+      folder.value=JSON.stringify(path);
+      return {field:el('label',{class:'field'},T.folder,folder,name),read:()=>folder.value==='new'?name.value.split('/').map(s=>s.trim()).filter(Boolean):JSON.parse(folder.value)};
+    },
+    edit(x){
+      const title=el('input',{type:'text',value:x?.title||'',maxlength:'200'}),url=el('input',{type:'text',value:x?.url||'',placeholder:'https://',spellcheck:'false'}),error=el('span',{class:'error',role:'alert'});
+      const tags=el('input',{type:'text',value:(x?.tags||[]).join(', '),maxlength:'300',placeholder:T.keywords_hint,spellcheck:'false'});
+      const folder=this.folderField(x?x.folder:this.path()||[]);
+      dialog(x?T.edit_favorite:T.add_favorite,[el('label',{class:'field'},T.title,title),el('label',{class:'field'},T.address,url,error),folder.field,el('label',{class:'field'},T.keywords,tags)],T.save,()=>{
         const u=webAddress(url.value),ok=!!u;
         if(!ok||items.some(y=>y.url!==x?.url&&y.url===u)){error.textContent=ok?T.already_favorite:T.invalid_address;url.focus();return false}
-        const to=folder.value==='new'?name.value.split('/').map(s=>s.trim()).filter(Boolean):JSON.parse(folder.value);
-        const n={url:u,title:title.value.trim()||host(u),folder:to,tags:words(tags.value)};
+        const n={url:u,title:title.value.trim()||host(u),folder:folder.read(),tags:words(tags.value)};
         save(x?items.map(y=>y.url===x.url?n:y):[...items,n]);
       });
     },
@@ -331,10 +385,10 @@ function selection(){
   if(!picked.size)return;
   const v=()=>items.filter(x=>picked.has(x.url)),drop=()=>{picked.clear();selection();draw()};
   document.body.append(el('div',{id:'picked',class:old?null:'new',role:'toolbar'},el('span',null,fmt(T.selected,number.format(picked.size))),
-    button(T.open,()=>{v().forEach(x=>send('open_background',x.url));drop()}),button(T.remove,()=>page.remove(v()),{class:'danger'}),round('\uE711',T.cancel,drop)));
+    button(T.open,()=>{v().forEach(x=>send('open_background',x.url));drop()}),page.barButtons?.(v),button(T.remove,()=>page.remove(v()),{class:'danger'}),round('\uE711',T.cancel,drop)));
 }
 search.oninput=()=>{shown=STEP;draw()};
-addEventListener('scroll',()=>{if(items&&shown<items.length&&innerHeight+scrollY>document.body.scrollHeight-800){shown+=STEP;draw()}});
+addEventListener('scroll',()=>{if(items&&shown<items.length&&innerHeight+scrollY>document.body.scrollHeight-800){shown+=STEP;page.more?page.more():draw()}});
 receivers.list=v=>{
   items=v;for(const u of picked)if(!items.some(x=>x.url===u))picked.delete(u);
   selection();draw(true);
