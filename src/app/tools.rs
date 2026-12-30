@@ -248,6 +248,9 @@ impl App {
         let Some(m) = m else { return };
         // The command acts on the page that has the keyboard.
         self.focus_page();
+        if let Some(p) = self.active_tab().and_then(|o| o.page()) {
+            p.press(&m.link);
+        }
         m.choose(command);
     }
 

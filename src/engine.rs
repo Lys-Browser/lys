@@ -311,14 +311,22 @@ struct Guard {
     /// Scripts by host, for the page and its frames.
     scripts: RefCell<Vec<(Rc<Look>, PageScript)>>,
     privacy: RefCell<Option<(u32, PageScript)>>,
-    /// The link that the user pressed last, or nothing if it was something else.
-    pressed: RefCell<String>,
+    /// What `click.js` adds to its messages, because a site can send messages too. Without it, none is believed.
+    key: Option<String>,
+    /// The link that the user pressed last, or nothing if it was something else, and when.
+    pressed: RefCell<Option<(String, Instant)>>,
     /// That link has opened its tab.
     opened: Cell<bool>,
     /// The last address that was cleaned. A site that adds its trackers again gets its way.
     cleaned: RefCell<Option<(String, Instant)>>,
 }
+/// How long a press counts. The engine also gives a page 5 seconds to open a tab after one.
+const PRESS: Duration = Duration::from_secs(5);
 impl Guard {
+    fn with_key() -> Rc<Self> {
+        let key = crate::crypto::random::<16>().map(|v| format!("{:032x}", u128::from_le_bytes(v)));
+        Rc::new(Guard { key, ..Default::default() })
+    }
     fn open(&self, web: &ICoreWebView2, url: &str) {
         *self.url.borrow_mut() = url.into();
         self.blocked.set(0);
@@ -363,13 +371,25 @@ impl Guard {
         *last = Some((clean.clone(), Instant::now()));
         Some(clean)
     }
+    /// Reads a message of `click.js`. Returns whether it was about a press, even when it is not believed.
+    fn hears_press(&self, message: &str) -> bool {
+        let Some(m) = message.strip_prefix("nav-link") else { return false };
+        if let Some(link) = self.key.as_ref().and_then(|k| m.strip_prefix(k.as_str())) {
+            self.press(link);
+        }
+        true
+    }
     fn press(&self, link: &str) {
-        *self.pressed.borrow_mut() = link.into();
+        *self.pressed.borrow_mut() = Some((link.into(), Instant::now()));
         self.opened.set(false);
+    }
+    /// The link that was just pressed, empty when it was something else or too long ago.
+    fn pressed(&self) -> String {
+        self.pressed.borrow().as_ref().filter(|p| p.1.elapsed() < PRESS).map_or(String::new(), |p| p.0.clone())
     }
     /// Whether this is the link that was just pressed, which then counts as opened.
     fn takes_press(&self, url: &str) -> bool {
-        store::is_web(url) && *self.pressed.borrow() == url && !self.opened.replace(true)
+        store::is_web(url) && self.pressed() == url && !self.opened.replace(true)
     }
     fn count(&self, id: u64) {
         self.blocked.set(self.blocked.get() + 1);
@@ -599,7 +619,7 @@ impl Page {
             has_content: Cell::new(false),
             place: Rc::default(),
             darkened: Rc::default(),
-            guard: Rc::default(),
+            guard: Guard::with_key(),
             autoplay: Rc::default(),
         };
         GUARDS.with_borrow_mut(|v| v.push(Rc::downgrade(&p.guard)));
@@ -812,8 +832,7 @@ impl Page {
                         if is_internal {
                             return Ok(post(Event::PageMessage(id, m)));
                         }
-                        if let Some(link) = m.strip_prefix("nav-link") {
-                            a.press(link);
+                        if a.hears_press(&m) {
                             return Ok(());
                         }
                         if m.starts_with("nav-names") {
@@ -883,7 +902,9 @@ impl Page {
             )?;
             if !is_internal {
                 self.announce_languages();
-                for script in [include_str!("../pages/click.js"), include_str!("../pages/inject.js")] {
+                let key = self.guard.key.as_deref().unwrap_or_default();
+                let click = format!("({})('{key}')", webtools::script(include_str!("../pages/click.js")));
+                for script in [&click, include_str!("../pages/inject.js")] {
                     w.AddScriptToExecuteOnDocumentCreated(
                         &HSTRING::from(script),
                         &AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(|_, _| Ok(()))),
@@ -1132,12 +1153,16 @@ impl Page {
     }
     /// Whether this page may not open this tab. Counted with what the blocker stops.
     pub fn stops_popup(&self, id: u64, url: &str, from: &str) -> bool {
-        let (page, link) = (self.guard.url.borrow(), self.guard.pressed.borrow());
+        let (page, link) = (self.guard.url.borrow(), self.guard.pressed());
         let stops = BLOCKER.with_borrow(|b| b.stops_popup(url, &page, from, &link));
         if stops {
             self.guard.count(id);
         }
         stops
+    }
+    /// The user chose something about this link in the menu, maybe long after the press that opened it.
+    pub fn press(&self, link: &str) {
+        self.guard.press(link);
     }
     /// Follows the space of the tab.
     pub fn place(&self, space: u64, folder: &str) {
@@ -1679,9 +1704,7 @@ fn follow_presses(frame: &ICoreWebView2Frame, guard: &Rc<Guard>) -> Result<()> {
         frame.cast::<ICoreWebView2Frame2>()?.add_WebMessageReceived(
             &FrameWebMessageReceivedEventHandler::create(Box::new(move |_, g| {
                 let m = g.map_or(String::new(), |g| read_string(|p| g.TryGetWebMessageAsString(p)));
-                if let Some(link) = m.strip_prefix("nav-link") {
-                    a.press(link);
-                }
+                a.hears_press(&m);
                 Ok(())
             })),
             &mut j,
@@ -1857,4 +1880,44 @@ pub fn read_download(o: &ICoreWebView2DownloadOperation, d: &mut SavedDownload) 
         _ if reason == COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_PAUSED => DownloadState::Paused,
         _ => DownloadState::Stopped,
     };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const LINK: &str = "https://b.example/x";
+
+    #[test]
+    fn believes_only_its_own_script_about_presses() {
+        let guard = Guard::with_key();
+        let key = guard.key.clone().unwrap();
+        assert_eq!(key.len(), 32);
+        assert_ne!(Some(&key), Guard::with_key().key.as_ref());
+        // What a script of the site can send. None of it is a press, nor any other message.
+        for forged in [LINK.into(), format!("{}{LINK}", "0".repeat(32)), format!("{}{LINK}", &key[..31]), "".into()] {
+            assert!(guard.hears_press(&format!("nav-link{forged}")));
+            assert!(guard.pressed().is_empty() && !guard.takes_press(LINK), "{forged}");
+        }
+        assert!(!guard.hears_press("nav-login"));
+        assert!(guard.hears_press(&format!("nav-link{key}{LINK}")));
+        assert_eq!(guard.pressed(), LINK);
+        // A forged message does not replace the real press either.
+        guard.hears_press("nav-linkhttps://ad.example/");
+        assert!(!guard.takes_press("https://ad.example/"));
+        assert!(guard.takes_press(LINK) && !guard.takes_press(LINK));
+        // Without a key, nothing is believed.
+        let none = Guard::default();
+        none.hears_press(&format!("nav-link{LINK}"));
+        assert!(!none.takes_press(LINK));
+    }
+    #[test]
+    fn forgets_a_press_after_a_while() {
+        let guard = Guard::with_key();
+        guard.press(LINK);
+        let age = |by| guard.pressed.borrow_mut().as_mut().unwrap().1 -= by;
+        age(PRESS / 2);
+        assert_eq!(guard.pressed(), LINK);
+        age(PRESS / 2);
+        assert!(guard.pressed().is_empty() && !guard.takes_press(LINK));
+    }
 }
