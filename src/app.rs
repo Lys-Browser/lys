@@ -1571,10 +1571,10 @@ impl App {
                 let Some(o) = self.tab_mut(id) else { return };
                 o.loading = false;
                 if let Some(p) = o.page.as_ref().filter(|_| ok && o.sent.is_some()) {
-                    p.run_script(passwords::SIGNED_IN);
+                    p.run_quietly(passwords::SIGNED_IN);
                 }
                 if let Some(p) = o.page.as_ref().filter(|_| ok && o.is_site()) {
-                    p.ask("document.contentType==='application/pdf'", move |v| {
+                    p.ask_quietly("document.contentType==='application/pdf'", move |v| {
                         if v == true {
                             post(Event::PdfShown(id));
                         }

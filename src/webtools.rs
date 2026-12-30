@@ -191,6 +191,11 @@ impl Page {
     pub fn run_quietly(&self, js: &str) {
         self.devtools("Runtime.evaluate", &serde_json::json!({ "expression": js }), |_| ());
     }
+    /// Like `ask`, for what Lys does by itself. After a script that the engine takes for a click, a page can open tabs.
+    pub fn ask_quietly(&self, js: &str, done: impl FnOnce(Value) + 'static) {
+        let v = serde_json::json!({ "expression": js, "returnByValue": true });
+        self.devtools("Runtime.evaluate", &v, |r| done(r.map_or(Value::Null, |r| r["result"]["value"].clone())));
+    }
     /// Runs a script as if the user had just clicked in the page, which some features ask for.
     pub fn run_as_click(&self, js: &str, done: impl FnOnce(Value) + 'static) {
         let v = serde_json::json!({

@@ -519,7 +519,7 @@ impl App {
         let site = host(&self.tabs[i].url).to_string();
         self.tabs[i].translation = Some([from, to, site]);
         if let Some(p) = self.tabs[i].page() {
-            p.run_script(&format!("{}({{}})", script(include_str!("../../pages/translate.js"))));
+            p.run_quietly(&format!("{}({{}})", script(include_str!("../../pages/translate.js"))));
         }
     }
     /// The next pages of a translated site are translated too.
