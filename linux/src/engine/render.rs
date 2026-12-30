@@ -23,7 +23,27 @@ struct Listener {
 }
 thread_local! {
     static LISTENERS: RefCell<Vec<Listener>> = const { RefCell::new(vec![]) };
-    static SCRIPTS: RefCell<HashMap<i32, String>> = RefCell::default();
+    /// By the number of the browser, with how many have it: a page that changes site gets a new browser before the old
+    /// one goes, and both have the same number.
+    static SCRIPTS: RefCell<HashMap<i32, (String, u32)>> = RefCell::default();
+}
+fn keep_script(browser: i32, script: String) {
+    SCRIPTS.with_borrow_mut(|v| {
+        let known = v.entry(browser).or_default();
+        *known = (script, known.1 + 1);
+    });
+}
+fn leave_script(browser: i32) {
+    SCRIPTS.with_borrow_mut(|v| {
+        let Some(known) = v.get_mut(&browser) else { return };
+        known.1 -= 1;
+        if known.1 == 0 {
+            v.remove(&browser);
+        }
+    });
+}
+fn script_of(browser: i32) -> Option<String> {
+    SCRIPTS.with_borrow(|v| v.get(&browser).map(|s| s.0.clone()))
 }
 
 /// What tells this process apart from the others, in the name of its main thread. The sandbox hides its real
@@ -79,13 +99,12 @@ wrap_render_process_handler! {
     impl RenderProcessHandler {
         fn on_browser_created(&self, browser: Option<&mut Browser>, extra_info: Option<&mut DictionaryValue>) {
             if let (Some(b), Some(e)) = (browser, extra_info) {
-                let script = taken(e.string(Some(&text(SCRIPT))));
-                SCRIPTS.with_borrow_mut(|v| v.insert(b.identifier(), script));
+                keep_script(b.identifier(), taken(e.string(Some(&text(SCRIPT)))));
             }
         }
         fn on_browser_destroyed(&self, browser: Option<&mut Browser>) {
             if let Some(b) = browser {
-                SCRIPTS.with_borrow_mut(|v| v.remove(&b.identifier()));
+                leave_script(b.identifier());
             }
         }
         fn on_context_created(
@@ -96,7 +115,7 @@ wrap_render_process_handler! {
         ) {
             let (Some(b), Some(f), Some(c)) = (browser, frame, context) else { return };
             // The tools for developers have no script, and need nothing.
-            let Some(script) = SCRIPTS.with_borrow(|v| v.get(&b.identifier()).cloned()) else { return };
+            let Some(script) = script_of(b.identifier()) else { return };
             let post = v8_value_create_function(Some(&text("post")), Some(&mut Post::new()));
             let hear = eval(c, BRIDGE).and_then(|make| make.execute_function(None, Some(&[post])));
             if let Some(hear) = hear.filter(|h| h.is_function() != 0) {
@@ -140,5 +159,22 @@ wrap_render_process_handler! {
             }
             1
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_page_keeps_its_script_when_it_changes_browser() {
+        keep_script(1, "old".into());
+        keep_script(1, "new".into());
+        // The old one goes last.
+        leave_script(1);
+        assert_eq!(script_of(1).as_deref(), Some("new"));
+        leave_script(1);
+        assert_eq!(script_of(1), None);
+        leave_script(1);
     }
 }
