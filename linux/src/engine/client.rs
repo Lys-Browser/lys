@@ -977,7 +977,10 @@ wrap_life_span_handler! {
                 (std::mem::replace(&mut s.closed, true), s.kind.clone())
             };
             leave_context(&self.tab.profile);
-            mail(Mail::Gone(self.tab.host));
+            // The process that draws may still wait for the last picture of this page. Without its window, the X server
+            // never answers, and every page stays frozen until Chromium starts that process again.
+            let host = self.tab.host;
+            on_chromium_in(500, move || mail(Mail::Gone(host)));
             // Nobody asked for it, so the page closed itself.
             match kind {
                 _ if closed => {}
