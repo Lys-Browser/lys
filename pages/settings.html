@@ -279,8 +279,6 @@ function blockLists(){
   return box;
 }
 function popupRows(){
-  // Lys for Linux does not have this setting yet.
-  if(!('block_popups' in S))return null;
   const box=el('div'),forget=h=>{S.popup_sites=S.popup_sites.filter(x=>x!==h);send('forget_popup_site',h)};
   const fill=()=>box.replaceChildren(setting('block_popups',row(T.block_popups,T.block_popups_hint,toggle('block_popups'))),
     ...S.popup_sites.map(h=>row(h,T.popup_site,textLink(T.remove,()=>{forget(h);fill()}))));

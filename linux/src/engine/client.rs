@@ -229,11 +229,13 @@ fn wait_for_store(script: &str) -> String {
 }
 /// What the pages of this tab run before anything else.
 fn first_script(tab: &Tab) -> String {
-    match &tab.lock().kind {
+    let state = tab.lock();
+    match &state.kind {
         Kind::Site => {
             const FACTS: &str = concat!(include_str!("../../../pages/inject.js"), "\n", include_str!("inject.js"));
             let note = WISHES.with_borrow(|w| w.video_note.clone());
-            format!("{}\n{}({note});", wait_for_store(FACTS), include_str!("videos.js").trim_end())
+            let click = state.presses.script();
+            format!("{click}\n{}\n{}({note});", wait_for_store(FACTS), include_str!("videos.js").trim_end())
         }
         Kind::Panel(_, script) => script.clone(),
         _ => String::new(),
@@ -500,6 +502,10 @@ fn heard(tab: &Arc<Tab>, frame: &Frame, message: &str) {
         Kind::Site => {}
     }
     if !plain {
+        return;
+    }
+    // Links are pressed in frames too.
+    if tab.lock().presses.hears(m) {
         return;
     }
     if m.starts_with("nav-names") {
@@ -892,7 +898,7 @@ wrap_life_span_handler! {
         fn on_before_popup(
             &self,
             _browser: Option<&mut Browser>,
-            _frame: Option<&mut Frame>,
+            frame: Option<&mut Frame>,
             _popup_id: c_int,
             target_url: Option<&CefString>,
             _target_frame_name: Option<&CefString>,
@@ -905,14 +911,17 @@ wrap_life_span_handler! {
             extra_info: Option<&mut Option<DictionaryValue>>,
             _no_javascript_access: Option<&mut c_int>,
         ) -> c_int {
-            // Pages only open tabs when somebody clicks.
+            // Pages only open tabs when somebody clicks. When an advertisement has already used the click, the link that
+            // the user pressed still opens, once.
             let url = string(target_url);
-            if user_gesture == 0 || serve::is_ours(&url) || matches!(self.tab.lock().kind, Kind::Tool(_)) {
+            let is_link = self.tab.lock().presses.takes(&url);
+            if user_gesture == 0 && !is_link || serve::is_ours(&url) || matches!(self.tab.lock().kind, Kind::Tool(_)) {
                 return 1;
             }
             let (answer, made) = mpsc::channel();
+            let from = frame.map(|f| taken(f.url())).unwrap_or_default();
             let behind = target_disposition == WindowOpenDisposition::NEW_BACKGROUND_TAB;
-            post(Event::PopupRequested(self.tab.id, Popup { url, answer: Some(answer) }, behind));
+            post(Event::PopupRequested(self.tab.id, Popup { url, from, answer: Some(answer) }, behind));
             // The windows never wait for this thread, so the tab comes at once.
             let Ok(tab) = made.recv_timeout(Duration::from_millis(1500)) else { return 1 };
             // Both pages share a profile.
@@ -1047,16 +1056,18 @@ wrap_request_handler! {
         fn on_open_urlfrom_tab(
             &self,
             _browser: Option<&mut Browser>,
-            _frame: Option<&mut Frame>,
+            frame: Option<&mut Frame>,
             target_url: Option<&CefString>,
             target_disposition: WindowOpenDisposition,
             user_gesture: c_int,
         ) -> c_int {
             let url = string(target_url);
             // Pages of the web cannot open those of Lys.
-            if user_gesture != 0 && store::is_web(&url) {
+            let is_link = self.tab.lock().presses.takes(&url);
+            if (user_gesture != 0 || is_link) && store::is_web(&url) {
+                let from = frame.map(|f| taken(f.url())).unwrap_or_default();
                 let behind = target_disposition == WindowOpenDisposition::NEW_BACKGROUND_TAB;
-                post(Event::PopupRequested(self.tab.id, Popup { url, answer: None }, behind));
+                post(Event::PopupRequested(self.tab.id, Popup { url, from, answer: None }, behind));
             }
             1
         }

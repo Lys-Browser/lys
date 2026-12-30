@@ -1,5 +1,8 @@
 //! The blocker and the choices that protect the user: the panel of the shield, hidden elements, and their settings.
-use super::{popups::Item, *};
+use super::{
+    popups::{Item, Target},
+    *,
+};
 use crate::{engine_files, usage};
 
 /// Gives the engine and the blocker the settings that act at once.
@@ -38,6 +41,33 @@ impl App {
                 self.invalidate();
             }
         }
+    }
+    /// Refuses the tab of an advertisement, and tells the user, who can still open it.
+    pub(super) fn stops_popup(&mut self, opener: u64, popup: &engine::Popup) -> bool {
+        let Some(o) = self.index_of(opener).map(|i| &self.tabs[i]) else { return false };
+        if !o.page.as_ref().is_some_and(|p| p.stops_popup(popup)) {
+            return false;
+        }
+        if opener == self.active {
+            let url = popup.url.clone();
+            let (site, address, same) = (host(&o.url).to_string(), host(&url).to_string(), url.clone());
+            let open = move |a: &mut App| a.open_tab(&url);
+            let always = move |a: &mut App| {
+                a.data.settings.popup_sites.push(site);
+                a.data.changed.settings = true;
+                a.data.dirty = true;
+                apply(&a.data.settings);
+                a.open_tab(&same);
+            };
+            let more = vec![
+                Item::info("\u{E774}", address, ""),
+                Item::separator(),
+                Item::new("\u{E8A7}", t("open"), "", Target::Call(Box::new(open))),
+                Item::new("\u{E73E}", t("popup_always"), "", Target::Call(Box::new(always))),
+            ];
+            self.say("\u{EA18}", "popup_blocked", more);
+        }
+        true
     }
     pub(super) fn shield_items(&self) -> Vec<Item> {
         let Some(o) = self.active_tab().filter(|o| o.is_site()) else { return vec![] };
@@ -146,6 +176,14 @@ impl App {
             "block_cookie_notices" => {
                 s.block_cookie_notices = on;
                 self.lists_changed();
+            }
+            "block_popups" => {
+                s.block_popups = on;
+                apply(s);
+            }
+            "forget_popup_site" => {
+                s.popup_sites.retain(|h| *h != text);
+                apply(s);
             }
             "block_annoyances" => {
                 s.block_annoyances = on;

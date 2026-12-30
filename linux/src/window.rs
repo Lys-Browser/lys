@@ -97,7 +97,7 @@ thread_local! {
     /// Place and time of the last press, to know a double click.
     static LAST_PRESS: Cell<Option<(Instant, i32, i32)>> = const { Cell::new(None) };
 }
-static FILTERS: Mutex<Option<Vec<u8>>> = Mutex::new(None);
+static FILTERS: Mutex<Option<blocker::Rules>> = Mutex::new(None);
 /// Results of work done on other threads.
 static DONE: Mutex<Vec<Done>> = Mutex::new(vec![]);
 
@@ -695,7 +695,10 @@ fn settle() {
     accessibility::settle();
     let filters = FILTERS.lock().ok().and_then(|mut f| f.take());
     if let Some(o) = filters {
-        BLOCKER.with_borrow_mut(|b| b.load(&o));
+        BLOCKER.with_borrow_mut(|b| {
+            b.load(&o.all);
+            b.load_popups(&o.popups);
+        });
         engine::forget_scripts();
     }
 }

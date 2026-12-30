@@ -411,6 +411,7 @@ struct State {
     backdrop: Option<u32>,
     /// Choices that must go away with the page.
     borrowed: Vec<(String, Vec<Permission>)>,
+    presses: Presses,
     // What the blocker and the privacy settings follow.
     url: String,
     blocked: u32,
@@ -426,6 +427,58 @@ struct State {
     replaced: HashMap<u64, (String, Vec<u8>)>,
     /// Numbers of the frames, by the name that Chromium gives them.
     frames: Vec<String>,
+}
+/// How long a press counts. The engine also gives a page 5 seconds to open a tab after one.
+const PRESS: Duration = Duration::from_secs(5);
+/// What the user pressed in a page.
+#[derive(Default)]
+struct Presses {
+    /// What `click.js` adds to its messages, because a site can send messages too. Without it, none is believed.
+    key: Option<String>,
+    /// The link that was pressed last, or nothing if it was something else, and when.
+    last: Option<(String, Instant)>,
+    /// That link has opened its tab.
+    opened: bool,
+}
+impl Presses {
+    fn with_key() -> Self {
+        let key = crate::crypto::random::<16>().map(|v| format!("{:032x}", u128::from_le_bytes(v)));
+        Presses { key, ..Default::default() }
+    }
+    /// The script that tells about the presses.
+    fn script(&self) -> String {
+        let key = self.key.as_deref().unwrap_or_default();
+        format!("({})('{key}');", webtools::script(include_str!("../../pages/click.js")))
+    }
+    /// Reads a message of `click.js`. Returns whether it was about a press, even when it is not believed.
+    fn hears(&mut self, message: &str) -> bool {
+        let Some(m) = message.strip_prefix("nav-link") else { return false };
+        // After the key, 1 starts a press and 0 goes on with it. The link comes next.
+        match self.key.as_ref().and_then(|k| m.strip_prefix(k.as_str())).and_then(|m| m.split_at_checked(1)) {
+            Some(("1", link)) => self.press(link),
+            Some(("0", link)) => self.follow(link),
+            _ => {}
+        }
+        true
+    }
+    /// The link may have changed since the press started. If it has already opened its tab, it does not open another.
+    fn follow(&mut self, link: &str) {
+        let goes_on = self.last.as_ref().is_some_and(|p| p.1.elapsed() < PRESS);
+        let opened = goes_on && self.opened;
+        self.press(link);
+        self.opened = opened;
+    }
+    fn press(&mut self, link: &str) {
+        (self.last, self.opened) = (Some((link.into(), Instant::now())), false);
+    }
+    /// The link that was just pressed, empty when it was something else or too long ago.
+    fn link(&self) -> &str {
+        self.last.as_ref().filter(|p| p.1.elapsed() < PRESS).map_or("", |p| &p.0)
+    }
+    /// Whether this is the link that was just pressed, which then counts as opened.
+    fn takes(&mut self, url: &str) -> bool {
+        store::is_web(url) && self.link() == url && !std::mem::replace(&mut self.opened, true)
+    }
 }
 /// One page, known by both threads.
 pub(crate) struct Tab {
@@ -451,7 +504,7 @@ pub fn processes() -> Vec<(u32, HashSet<u32>, String)> {
 
 impl Tab {
     fn new(id: u64, parent: Handle, profile: &Profile, kind: Kind) -> x11::Outcome<Arc<Self>> {
-        let state = Mutex::new(State { kind, zoom: 1.0, ..Default::default() });
+        let state = Mutex::new(State { kind, zoom: 1.0, presses: Presses::with_key(), ..Default::default() });
         Ok(Arc::new(Tab { id, host: x11::page(parent)?, profile: profile.clone(), state }))
     }
     fn lock(&self) -> MutexGuard<'_, State> {
@@ -777,7 +830,9 @@ pub fn create_controller(_env: &Chromium, parent: Handle, id: u64, profile: &Pro
 
 /// A window that a page wants to open. Dropping it refuses it.
 pub struct Popup {
-    url: String,
+    pub url: String,
+    /// Address of the frame that asks for it.
+    from: String,
     /// Chromium waits for the tab that takes the window. Without it, the tab only opens the address.
     answer: Option<mpsc::Sender<Arc<Tab>>>,
 }
@@ -814,6 +869,22 @@ impl Page {
         let mut s = self.tab.lock();
         s.told = false;
         s.blocked
+    }
+    /// Whether this page may not open this tab. Counted with what the blocker stops.
+    pub fn stops_popup(&self, popup: &Popup) -> bool {
+        let (page, link) = {
+            let s = self.tab.lock();
+            (s.url.clone(), s.presses.link().to_string())
+        };
+        let stops = BLOCKER.with_borrow(|b| b.stops_popup(&popup.url, &page, &popup.from, &link));
+        if stops {
+            self.tab.count();
+        }
+        stops
+    }
+    /// The user chose something about this link in the menu, maybe long after the press that opened it.
+    pub fn press(&self, link: &str) {
+        self.tab.lock().presses.press(link);
     }
     /// Follows the space of the tab.
     pub fn place(&self, space: u64, folder: &str) {
@@ -1356,5 +1427,64 @@ mod tests {
         assert_eq!(path_in(&folder, "/x/a.tar"), Some(d.join("a (1).tar")));
         assert_eq!(path_in("", "/x/a.tar"), None);
         std::fs::remove_dir_all(d).unwrap();
+    }
+
+    const LINK: &str = "https://b.example/x";
+    #[test]
+    fn believes_only_its_own_script_about_presses() {
+        let mut presses = Presses::with_key();
+        let key = presses.key.clone().unwrap();
+        assert_eq!(key.len(), 32);
+        assert_ne!(Some(&key), Presses::with_key().key.as_ref());
+        // What a script of the site can send. None of it is a press, nor any other message.
+        for forged in [LINK.into(), format!("{}{LINK}", "0".repeat(32)), format!("{}{LINK}", &key[..31]), "".into()] {
+            assert!(presses.hears(&format!("nav-link{forged}")));
+            assert!(presses.link().is_empty() && !presses.takes(LINK), "{forged}");
+        }
+        assert!(!presses.hears("nav-login"));
+        presses.hears(&format!("nav-link{key}"));
+        presses.hears(&format!("nav-link{key}{LINK}"));
+        assert!(presses.link().is_empty());
+        assert!(presses.hears(&format!("nav-link{key}1{LINK}")));
+        assert_eq!(presses.link(), LINK);
+        // A forged message does not replace the real press either.
+        presses.hears("nav-linkhttps://ad.example/");
+        assert!(!presses.takes("https://ad.example/"));
+        assert!(presses.takes(LINK) && !presses.takes(LINK));
+        // Without a key, nothing is believed.
+        let mut none = Presses::default();
+        none.hears(&format!("nav-link1{LINK}"));
+        assert!(!none.takes(LINK));
+    }
+    #[test]
+    fn opens_a_link_once_for_each_press() {
+        let mut presses = Presses::with_key();
+        let key = presses.key.clone().unwrap();
+        let hears = |p: &mut Presses, starts: u8, link: &str| p.hears(&format!("nav-link{key}{starts}{link}"));
+        hears(&mut presses, 1, LINK);
+        hears(&mut presses, 0, LINK);
+        assert!(presses.takes(LINK));
+        // The end of the same click, even if the site has changed the link.
+        hears(&mut presses, 0, LINK);
+        assert!(!presses.takes(LINK));
+        hears(&mut presses, 0, "https://ad.example/");
+        assert!(!presses.takes("https://ad.example/"));
+        // A new press on the same link.
+        hears(&mut presses, 1, LINK);
+        assert!(presses.takes(LINK));
+        // A click that nothing announced, long after the last press.
+        presses.last.as_mut().unwrap().1 -= PRESS;
+        hears(&mut presses, 0, LINK);
+        assert!(presses.takes(LINK));
+    }
+    #[test]
+    fn forgets_a_press_after_a_while() {
+        let mut presses = Presses::with_key();
+        presses.press(LINK);
+        let age = |p: &mut Presses, by| p.last.as_mut().unwrap().1 -= by;
+        age(&mut presses, PRESS / 2);
+        assert_eq!(presses.link(), LINK);
+        age(&mut presses, PRESS / 2);
+        assert!(presses.link().is_empty() && !presses.takes(LINK));
     }
 }
