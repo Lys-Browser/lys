@@ -29,6 +29,16 @@ impl Default for Player {
         Player { title: String::new(), artist: String::new(), paused: true, previous: false, next: false, video: false }
     }
 }
+/// The side panel of an extension. Closing it ends its page.
+pub(super) struct Side {
+    pub extension: String,
+    /// Runs before the scripts of the page.
+    pub script: String,
+    /// It only shows with this tab. The others stay beside every tab.
+    pub tab: Option<u64>,
+    /// Waits for its tab to come back on screen.
+    pub waits: bool,
+}
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum PlayerKey {
     Previous,
@@ -79,7 +89,8 @@ impl App {
         self.show_panel_page(id);
     }
     pub(super) fn show_panel_page(&mut self, id: u64) {
-        self.aside = id;
+        let before = std::mem::replace(&mut self.aside, id);
+        self.tabs.retain(|o| o.id != before || o.id == id || o.side.is_none());
         self.show_pages();
         self.layout();
         self.focus_aside();
@@ -93,7 +104,9 @@ impl App {
         }
     }
     pub(super) fn close_aside(&mut self) {
-        if std::mem::take(&mut self.aside) != 0 {
+        let id = std::mem::take(&mut self.aside);
+        if id != 0 {
+            self.tabs.retain(|o| o.id != id || o.side.is_none());
             self.show_pages();
             self.layout();
             self.focus_page();
@@ -191,6 +204,58 @@ impl App {
         let buttons = [Zone::AsideClose, Zone::AsideOpen, Zone::AsideReload];
         for (i, z) in buttons.into_iter().take(if site { 3 } else { 1 }).enumerate() {
             v.push((z, r(a.right - 40.0 - i as f32 * 38.0, a.top + 4.0, 36.0, 36.0)));
+        }
+    }
+
+    // Side panels of extensions
+    pub(super) fn side_of(&self, extension: &str) -> Option<u64> {
+        self.aside().filter(|o| o.side.as_ref().is_some_and(|s| s.extension == extension)).map(|o| o.id)
+    }
+    pub(super) fn open_side(&mut self, url: &str, name: String, side: Side) {
+        let active = self.active_tab().map(|o| (o.space, self.profile_of(o)));
+        // It has the accounts of the tab.
+        let space = active.filter(|(i, p)| self.space_profile(*i) == *p).map_or(NOWHERE, |x| x.0);
+        let id = self.data.next_id;
+        self.data.next_id += 1;
+        let mut o = Tab::new(SavedTab { id, url: url.into(), title: name, space, ..Default::default() });
+        (o.glance_of, o.side) = (Some(PANEL), Some(side));
+        self.tabs.push(o);
+        self.show_panel_page(id);
+    }
+    /// A side panel leaves the screen with its tab, and comes back with it.
+    pub(super) fn follow_side(&mut self) {
+        let (active, aside) = (self.active, self.aside);
+        if let Some(s) = self.tab_mut(aside).and_then(|o| o.side.as_mut()) {
+            if s.tab.is_some_and(|t| t != active) {
+                s.waits = true;
+                self.aside = 0;
+            }
+        }
+        if self.aside != 0 {
+            return;
+        }
+        for o in &mut self.tabs {
+            if let Some(s) = o.side.as_mut().filter(|s| s.waits && s.tab == Some(active)) {
+                s.waits = false;
+                self.aside = o.id;
+            }
+        }
+    }
+    pub(super) fn drop_sides(&mut self, gone: impl Fn(&Side) -> bool) {
+        let ids: Vec<_> = self.tabs.iter().filter(|o| o.side.as_ref().is_some_and(&gone)).map(|o| o.id).collect();
+        for id in ids {
+            self.end_panel_page(id);
+        }
+    }
+    pub(super) fn side_message(&mut self, id: u64, m: &str) {
+        if m == "close" {
+            self.end_panel_page(id);
+        } else if let Some(url) = m.strip_prefix("open").filter(|u| u.starts_with("http")) {
+            self.open_tab(url);
+        } else if let Some(url) = m.strip_prefix("show") {
+            if let Some(id) = self.tabs.iter().find(|o| o.url == url).map(|o| o.id) {
+                self.select(id);
+            }
         }
     }
 

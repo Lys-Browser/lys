@@ -44,6 +44,7 @@ use crate::{
 pub use access::{GROUPS, Node, Role};
 pub use account::Reply;
 pub use actions::MenuEntry;
+use aside::Side;
 pub use aside::{Player, PlayerKey};
 pub use data::{Changes, Closed, Data};
 use data::{Download, Lingering, default_space};
@@ -723,6 +724,8 @@ pub struct Tab {
     used: u64,
     /// Shown over this tab, and not listed with the others.
     glance_of: Option<u64>,
+    /// The page is the side panel of an extension.
+    side: Option<Side>,
     /// JPEG picture of the page.
     preview: Option<Rc<Vec<u8>>>,
     preview_time: Option<Instant>,
@@ -785,6 +788,7 @@ impl Tab {
             split: s.split,
             used: if s.used == 0 { store::now() } else { s.used },
             glance_of: None,
+            side: None,
             preview: None,
             preview_time: None,
             state: TabState::Unloaded,
@@ -888,7 +892,7 @@ impl Tab {
     }
     /// Must stay awake even when it is not shown.
     fn is_busy(&self) -> bool {
-        self.audio || self.notifies || !self.requests.is_empty() || self.is_recording()
+        self.side.is_some() || self.audio || self.notifies || !self.requests.is_empty() || self.is_recording()
     }
     pub fn page(&self) -> Option<&Page> {
         self.page.as_ref()
@@ -1861,7 +1865,13 @@ impl App {
         };
         o.creating = false;
         let popup = o.popup.take();
-        let Some(p) = c.and_then(|c| Page::new(c, &env, id, o.is_app_page()).ok()) else {
+        let side = o.side.as_ref().map(|s| (s.extension.clone(), s.script.clone(), o.url.clone()));
+        let is_side = side.is_some();
+        let page = |c| match &side {
+            Some((extension, script, url)) => Page::for_side(c, id, extension, script, url),
+            None => Page::new(c, &env, id, o.is_app_page()),
+        };
+        let Some(p) = c.and_then(|c| page(c).ok()) else {
             if let Some((_, d)) = popup {
                 unsafe {
                     let _ = d.Complete();
@@ -1900,7 +1910,7 @@ impl App {
         }
         self.match_extensions(&[]);
         self.place_pages();
-        if popup.is_none() {
+        if popup.is_none() && !is_side {
             self.load(id);
         }
         if id == self.active {

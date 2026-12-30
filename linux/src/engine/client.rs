@@ -227,6 +227,14 @@ fn wait_for_store(script: &str) -> String {
     let part = part.replacen("(()=>{", "(function start(){", 1);
     before.to_owned() + &part.replacen(STORE_CHECK, &format!("{WAIT}{STORE_CHECK}"), 1)
 }
+/// Chromium adds the functions of extensions to a page just after this script, and before those of the page.
+fn wait_for_extension(script: &str) -> String {
+    format!(
+        "(()=>{{const start=()=>{{{script}\n}};if(location.protocol!=='chrome-extension:'||window.chrome?.tabs)return start();\
+         new MutationObserver((_,o)=>{{if(window.chrome?.tabs){{o.disconnect();start()}}}})\
+         .observe(document,{{childList:true,subtree:true}})}})()"
+    )
+}
 /// What the pages of this tab run before anything else.
 fn first_script(tab: &Tab) -> String {
     match &tab.lock().kind {
@@ -235,7 +243,7 @@ fn first_script(tab: &Tab) -> String {
             let note = WISHES.with_borrow(|w| w.video_note.clone());
             format!("{}\n{}({note});", wait_for_store(FACTS), include_str!("videos.js").trim_end())
         }
-        Kind::Panel(_, script) => script.clone(),
+        Kind::Panel(_, script) => wait_for_extension(script),
         _ => String::new(),
     }
 }
@@ -969,7 +977,10 @@ wrap_life_span_handler! {
                 (std::mem::replace(&mut s.closed, true), s.kind.clone())
             };
             leave_context(&self.tab.profile);
-            mail(Mail::Gone(self.tab.host));
+            // The process that draws may still wait for the last picture of this page. Without its window, the X server
+            // never answers, and every page stays frozen until Chromium starts that process again.
+            let host = self.tab.host;
+            on_chromium_in(500, move || mail(Mail::Gone(host)));
             // Nobody asked for it, so the page closed itself.
             match kind {
                 _ if closed => {}

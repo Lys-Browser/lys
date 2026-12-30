@@ -743,6 +743,7 @@
   "closing_stay": "Pobieraj dalej",
   "closing_leave": "Zamknij mimo to",
   "extension_private": "Dodawaj rozszerzenia w oknie, które nie jest prywatne",
+  "extension_needs_site": "Najpierw otwórz stronę: to rozszerzenie działa na stronie z karty",
   "download_held": "Zatrzymany przez ochronę",
   "download_held_hint": "Zachowaj go tylko, jeśli ufasz stronie",
   "download_held_short": "Do sprawdzenia",

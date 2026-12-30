@@ -743,6 +743,7 @@
   "closing_stay": "Keep downloading",
   "closing_leave": "Close anyway",
   "extension_private": "Add extensions from a window that is not private",
+  "extension_needs_site": "Open a website first: this extension works with the page of the tab",
   "download_held": "Held back by the protection",
   "download_held_hint": "Keep it only if you trust the site",
   "download_held_short": "To check",

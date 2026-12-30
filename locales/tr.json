@@ -743,6 +743,7 @@
   "closing_stay": "İndirmeyi sürdür",
   "closing_leave": "Yine de kapat",
   "extension_private": "Uzantıları gizli olmayan bir pencereden ekleyin",
+  "extension_needs_site": "Önce bir site aç: bu uzantı sekmedeki sayfayla çalışır",
   "download_held": "Koruma tarafından durduruldu",
   "download_held_hint": "Yalnızca siteye güveniyorsanız saklayın",
   "download_held_short": "Denetlenecek",

@@ -803,10 +803,10 @@ impl Page {
         Self::with(view, if is_internal { Kind::Internal } else { Kind::Site })
     }
     /// The window of an extension, which is not a tab. `script` runs before the scripts of its pages.
-    pub fn for_extension(view: View, _id: u64, extension: &str, script: &str) -> Self {
+    pub fn for_extension(view: View, extension: &str, script: &str, url: &str) -> Self {
         let home = format!("chrome-extension://{extension}/");
-        let p = Self::with(view, Kind::Panel(home.clone(), script.into()));
-        p.navigate(&format!("{home}lys-open.html"));
+        let p = Self::with(view, Kind::Panel(home, script.into()));
+        p.navigate(url);
         p
     }
     /// Number of requests stopped since the page opened.
@@ -1102,6 +1102,10 @@ impl Page {
     /// Posts `ExtensionsRead`.
     pub fn list_extensions(&self, id: u64) {
         extend::list(&self.tab, id);
+    }
+    /// Loads an extension again, then posts `renewed` to its window.
+    pub fn renew_extension(&self, panel: u64, extension: &str) {
+        extend::renew(&self.tab, panel, extension);
     }
     pub fn add_extension(&self, id: u64, folder: &Path) {
         extend::add(&self.tab, id, folder);

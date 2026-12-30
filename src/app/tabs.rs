@@ -76,6 +76,7 @@ impl App {
             self.update_tiles();
         }
         self.mark_used(id);
+        self.follow_side();
         self.show_pages();
         self.scroll_to(id);
         self.layout();
@@ -103,6 +104,7 @@ impl App {
     pub(super) fn deselect(&mut self) {
         self.leave_full_screen();
         self.active = 0;
+        self.follow_side();
         self.show_pages();
         self.layout();
         self.title();
@@ -147,6 +149,7 @@ impl App {
             self.keep_downloading(i);
             self.tabs.remove(i);
         }
+        self.drop_sides(|s| s.tab == Some(id));
         let i = self.index_of(id)?;
         let mut o = self.tabs.remove(i);
         o.split = 0;

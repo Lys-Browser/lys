@@ -69,6 +69,11 @@ fn read(id: u64, answer: Option<&Value>) {
 pub(super) fn list(tab: &Arc<Tab>, id: u64) {
     manage(tab, json!({}), vec![], move |v| read(id, v.as_ref()));
 }
+pub(super) fn renew(tab: &Arc<Tab>, panel: u64, extension: &str) {
+    let folder = extensions::folder(extension).to_string_lossy().into();
+    let o = json!({ "load": [{ "id": extension, "again": true }] });
+    manage(tab, o, vec![folder], move |_| post(Event::PanelMessage(panel, "renewed".into())));
+}
 pub(super) fn add(tab: &Arc<Tab>, id: u64, folder: &Path) {
     let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let o = json!({ "load": [{ "id": name, "again": true }] });

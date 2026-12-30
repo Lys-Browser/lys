@@ -16,9 +16,20 @@ pub(super) struct Panel {
     controller: Option<ICoreWebView2Controller>,
     /// What the extension calls the window of the active tab, zero for none.
     window: Option<i64>,
+    /// The same tab, described for the scripts of the page.
+    tab: String,
     shown: bool,
     /// Tab that the page is opening. The page must stay until the engine has created it.
     opening: Option<u64>,
+    renewal: Renewal,
+}
+
+/// The engine keeps the worker that an extension had in an earlier version of Lys until it loads the extension again.
+#[derive(Clone, Copy, PartialEq)]
+enum Renewal {
+    None,
+    Running,
+    Done,
 }
 
 /// An extension of the Chrome Web Store that the user wants.
@@ -49,6 +60,9 @@ impl App {
             return;
         }
         self.close_panel();
+        if let Some(id) = self.side_of(&extension) {
+            return self.end_panel_page(id);
+        }
         if !extensions::has_button(&extension) {
             return self.open_options(i);
         }
@@ -64,7 +78,17 @@ impl App {
             p.read_window(id);
         }
         let window = page.is_none().then_some(0);
-        self.panel = Some(Panel { id, extension, page: None, controller: None, window, shown: false, opening: None });
+        self.panel = Some(Panel {
+            id,
+            extension,
+            page: None,
+            controller: None,
+            window,
+            tab: String::new(),
+            shown: false,
+            opening: None,
+            renewal: Renewal::None,
+        });
     }
     pub(super) fn open_options(&mut self, i: usize) {
         match self.data.extensions.get(i).and_then(|x| extensions::options(&x.id)) {
@@ -95,8 +119,10 @@ impl App {
         let Some(window) = p.window else { return };
         let Some(c) = p.controller.take() else { return };
         let tab = serde_json::json!({ "window": window, "url": url, "title": title });
-        let script = extensions::panel_script(&tab.to_string());
-        match Page::for_extension(c, p.id, &p.extension, &script) {
+        p.tab = tab.to_string();
+        let url = extensions::open_page(&p.extension);
+        let script = extensions::panel_script(&p.tab);
+        match Page::for_extension(c, p.id, &p.extension, &script, &url) {
             Ok(page) => {
                 page.theme(&scheme, dark);
                 let bounds = RECT { left: 0, top: 0, right: (320.0 * k) as i32, bottom: (200.0 * k) as i32 };
@@ -110,11 +136,22 @@ impl App {
         }
     }
     pub(super) fn panel_message(&mut self, id: u64, m: &str) {
+        if self.is_in_panel(id) {
+            return self.side_message(id, m);
+        }
         if !self.panel.as_ref().is_some_and(|p| p.id == id && p.opening.is_none()) {
             return;
         }
-        if m == "close" {
+        if self.panel.as_ref().is_some_and(|p| p.renewal == Renewal::Running) {
+            if m == "renewed" {
+                self.open_renewed();
+            }
+        } else if m == "again" {
+            self.renew_panel();
+        } else if m == "close" {
             self.close_panel();
+        } else if let Some(page) = m.strip_prefix("side") {
+            self.panel_to_side(page);
         } else if let Some(url) = m.strip_prefix("open") {
             self.close_panel();
             if url.starts_with("http") {
@@ -130,6 +167,39 @@ impl App {
                 self.size_panel(w, h);
             }
         }
+    }
+    fn renew_panel(&mut self) {
+        match self.panel.as_mut().filter(|p| p.renewal == Renewal::None) {
+            Some(Panel { id, extension, page: Some(page), renewal, .. }) => {
+                *renewal = Renewal::Running;
+                page.renew_extension(*id, extension);
+            }
+            _ => self.close_panel(),
+        }
+    }
+    fn open_renewed(&mut self) {
+        let Some(extension) = self.panel.as_ref().map(|p| p.extension.clone()) else { return };
+        self.close_panel();
+        self.panel_closed = None;
+        if let Some(i) = self.data.extensions.iter().position(|x| x.id == extension) {
+            self.open_extension(i);
+        }
+        if let Some(p) = &mut self.panel {
+            p.renewal = Renewal::Done;
+        }
+    }
+    /// The extension wants its side panel rather than a window.
+    fn panel_to_side(&mut self, page: &str) {
+        let Some((extension, tab)) = self.panel.as_ref().map(|p| (p.extension.clone(), p.tab.clone())) else { return };
+        self.close_panel();
+        if page == "none" {
+            return self.say("\u{E774}", "extension_needs_site", vec![]);
+        }
+        let Some((own, url)) = extensions::side_page(&extension, page) else { return };
+        let name = self.data.extensions.iter().find(|x| x.id == extension).map_or(String::new(), |x| x.name.clone());
+        let script = extensions::side_script(if own { &tab } else { "null" });
+        let tab = Some(self.active).filter(|_| own);
+        self.open_side(url, name, Side { extension, script, tab, waits: false });
     }
     fn size_panel(&mut self, w: f32, h: f32) {
         let (w, h) = (w.clamp(MIN_PANEL, MAX_PANEL.0), h.clamp(MIN_PANEL, MAX_PANEL.1));
@@ -152,8 +222,9 @@ impl App {
         }
     }
     pub(super) fn is_panel_of(&self, i: usize) -> bool {
+        let Some(x) = self.data.extensions.get(i) else { return false };
         let open = self.panel.as_ref().filter(|p| p.opening.is_none());
-        open.zip(self.data.extensions.get(i)).is_some_and(|(p, x)| p.extension == x.id)
+        open.is_some_and(|p| p.extension == x.id) || self.side_of(&x.id).is_some()
     }
     pub(super) fn close_panel(&mut self) {
         let Some(p) = self.panel.take() else { return };
@@ -193,6 +264,8 @@ impl App {
             self.icon_cache.clear();
             self.data.changed.extensions = true;
         }
+        let on: HashSet<_> = self.data.extensions.iter().filter(|x| x.enabled).map(|x| x.id.clone()).collect();
+        self.drop_sides(|s| !on.contains(&s.extension));
         self.send_extensions();
         if let Some((tab, extension)) = self.removed.take() {
             let gone = !self.data.extensions.iter().any(|x| x.id == extension);
