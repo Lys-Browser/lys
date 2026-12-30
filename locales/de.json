@@ -743,6 +743,7 @@
   "closing_stay": "Weiter herunterladen",
   "closing_leave": "Trotzdem schließen",
   "extension_private": "Füge Erweiterungen in einem nicht privaten Fenster hinzu",
+  "extension_needs_site": "Öffne zuerst eine Website: Diese Erweiterung arbeitet mit der Seite des Tabs",
   "download_held": "Vom Schutz zurückgehalten",
   "download_held_hint": "Behalte sie nur, wenn du der Website vertraust",
   "download_held_short": "Zu prüfen",

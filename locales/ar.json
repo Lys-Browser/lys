@@ -743,6 +743,7 @@
   "closing_stay": "مواصلة التنزيل",
   "closing_leave": "الإغلاق رغم ذلك",
   "extension_private": "أضف الإضافات من نافذة غير خاصة",
+  "extension_needs_site": "افتح موقعًا أولًا: تعمل هذه الإضافة مع صفحة علامة التبويب",
   "download_held": "أوقفته الحماية",
   "download_held_hint": "احتفظ به فقط إذا كنت تثق بالموقع",
   "download_held_short": "للتحقق",

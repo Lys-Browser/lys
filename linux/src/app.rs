@@ -44,6 +44,7 @@ use crate::{
 pub use access::{GROUPS, Node, Role};
 pub use account::Reply;
 pub use actions::MenuEntry;
+use aside::Side;
 pub use aside::{Player, PlayerKey};
 pub use data::{Changes, Closed, Data, UpdateStep};
 use data::{Download, Lingering, default_space};
@@ -706,6 +707,8 @@ pub struct Tab {
     used: u64,
     /// Shown over this tab, and not listed with the others.
     glance_of: Option<u64>,
+    /// The page is the side panel of an extension.
+    side: Option<Side>,
     /// JPEG picture of the page.
     preview: Option<Rc<Vec<u8>>>,
     preview_time: Option<Instant>,
@@ -768,6 +771,7 @@ impl Tab {
             split: s.split,
             used: if s.used == 0 { store::now() } else { s.used },
             glance_of: None,
+            side: None,
             preview: None,
             preview_time: None,
             state: TabState::Unloaded,
@@ -871,7 +875,7 @@ impl Tab {
     }
     /// Must stay awake even when it is not shown.
     fn is_busy(&self) -> bool {
-        self.audio || self.notifies || !self.requests.is_empty() || self.is_recording()
+        self.side.is_some() || self.audio || self.notifies || !self.requests.is_empty() || self.is_recording()
     }
     pub fn page(&self) -> Option<&Page> {
         self.page.as_ref()
@@ -1781,7 +1785,13 @@ impl App {
         };
         o.creating = false;
         let popup = o.popup.take();
-        let Some(p) = c.map(|c| Page::new(c, &env, id, o.is_app_page())) else { return };
+        let side = o.side.as_ref().map(|s| (s.extension.clone(), s.script.clone(), o.url.clone()));
+        let is_side = side.is_some();
+        let page = |c| match &side {
+            Some((extension, script, url)) => Page::for_extension(c, extension, script, url),
+            None => Page::new(c, &env, id, o.is_app_page()),
+        };
+        let Some(p) = c.map(page) else { return };
         // The tab may have changed window while the engine was creating its page.
         p.set_parent(host);
         if o.is_app_page() {
@@ -1810,7 +1820,7 @@ impl App {
         }
         self.match_extensions(&[]);
         self.place_pages();
-        if !adopted {
+        if !adopted && !is_side {
             self.load(id);
         }
         if id == self.active {

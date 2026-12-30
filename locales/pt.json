@@ -743,6 +743,7 @@
   "closing_stay": "Continuar baixando",
   "closing_leave": "Fechar mesmo assim",
   "extension_private": "Adicione extensões em uma janela que não seja privada",
+  "extension_needs_site": "Abra primeiro um site: esta extensão trabalha com a página da aba",
   "download_held": "Retido pela proteção",
   "download_held_hint": "Mantenha só se você confia no site",
   "download_held_short": "A verificar",

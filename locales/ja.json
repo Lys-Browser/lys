@@ -743,6 +743,7 @@
   "closing_stay": "ダウンロードを続ける",
   "closing_leave": "閉じる",
   "extension_private": "拡張機能はプライベートではないウィンドウから追加してください",
+  "extension_needs_site": "先にサイトを開いてください。この拡張機能はタブのページで動作します",
   "download_held": "保護機能が止めています",
   "download_held_hint": "サイトを信頼できる場合だけ残してください",
   "download_held_short": "要確認",

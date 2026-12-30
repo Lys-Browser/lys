@@ -743,6 +743,7 @@
   "closing_stay": "Continua a scaricare",
   "closing_leave": "Chiudi comunque",
   "extension_private": "Aggiungi le estensioni da una finestra non privata",
+  "extension_needs_site": "Apri prima un sito: questa estensione lavora con la pagina della scheda",
   "download_held": "Trattenuto dalla protezione",
   "download_held_hint": "Tienilo solo se ti fidi del sito",
   "download_held_short": "Da verificare",

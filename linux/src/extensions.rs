@@ -16,6 +16,8 @@ const EDGE_STORE: &str = "https://edge.microsoft.com/extensionwebstorebase/v1/cr
 const FILE: &str = "extensions.json";
 /// File added to a waiting version when the user accepts it.
 const ALLOWED: &str = "lys-allowed";
+const BRIDGE: &str = include_str!("../../pages/extension/bridge.js");
+const OPEN: &str = include_str!("../../pages/extension/open.js");
 
 /// An extension added to Lys, kept in `extensions.json` so that its button shows before the engine starts.
 #[derive(Serialize, Deserialize, Clone, PartialEq)]
@@ -207,8 +209,8 @@ fn prepare(dir: &Path, key: Option<&[u8]>) -> Option<()> {
     if let Some(k) = key {
         m["key"] = BASE64_STANDARD.encode(k).into();
     }
-    fs::write(dir.join("lys-bridge.js"), include_str!("../../pages/extension/bridge.js")).ok()?;
-    fs::write(dir.join("lys-open.js"), include_str!("../../pages/extension/open.js")).ok()?;
+    fs::write(dir.join("lys-bridge.js"), BRIDGE).ok()?;
+    fs::write(dir.join("lys-open.js"), OPEN).ok()?;
     fs::write(dir.join("lys-open.html"), include_str!("../../pages/extension/open.html")).ok()?;
     let worker = m["background"]["service_worker"].as_str().map(|w| w.trim_start_matches(['.', '/']).to_string());
     if let Some(worker) = worker.filter(|w| !w.ends_with("lys-worker.js")) {
@@ -227,14 +229,34 @@ fn prepare(dir: &Path, key: Option<&[u8]>) -> Option<()> {
     fs::write(dir.join("manifest.json"), serde_json::to_vec(&m).ok()?).ok()
 }
 
+/// Whether its scripts are those of this version of Lys.
+fn is_prepared(dir: &Path) -> bool {
+    let same = |file: &str, text: &str| fs::read(dir.join(file)).is_ok_and(|b| b == text.as_bytes());
+    same("lys-bridge.js", BRIDGE) && same("lys-open.js", OPEN) && dir.join("lys-open.html").exists()
+}
+
 /// Script for the window of an extension, opened over the given tab.
 pub fn panel_script(tab: &str) -> String {
-    let parts = [include_str!("../../pages/extension/bridge.js"), include_str!("../../pages/extension/popup.js")];
+    let parts = [BRIDGE, include_str!("../../pages/extension/popup.js")];
     format!("if(location.protocol==='chrome-extension:'){{globalThis.lysTab={tab};\n{}}}", parts.join("\n"))
+}
+/// Script for the side panel of an extension. `tab` is `null` when it stays beside every tab.
+pub fn side_script(tab: &str) -> String {
+    format!("if(location.protocol==='chrome-extension:'){{globalThis.lysSide=true;globalThis.lysTab={tab};\n{BRIDGE}}}")
+}
+/// Reads what the bridge says of a side panel: whether it belongs to the tab, and its page.
+pub fn side_page<'a>(id: &str, message: &'a str) -> Option<(bool, &'a str)> {
+    let (own, url) = message.split_at_checked(1)?;
+    let page = url.strip_prefix("chrome-extension://")?.strip_prefix(id)?;
+    page.starts_with('/').then_some((own == "1", url))
 }
 /// Whether pressing the button does something.
 pub fn has_button(id: &str) -> bool {
     is_id(id) && manifest(&folder(id)).is_some_and(|m| m["action"].is_object())
+}
+/// Page that a press on the button loads.
+pub fn open_page(id: &str) -> String {
+    format!("chrome-extension://{id}/lys-open.html")
 }
 /// Page with the options of the extension.
 pub fn options(id: &str) -> Option<String> {
@@ -403,13 +425,18 @@ pub fn tidy() {
     for e in fs::read_dir(root()).into_iter().flatten().flatten() {
         let name = e.file_name().to_string_lossy().into_owned();
         match name.split_once('.') {
-            // Added by an earlier version of Lys.
-            None if is_id(&name) && !e.path().join("lys-open.html").exists() => drop(prepare(&e.path(), None)),
             Some((id, "old")) if is_id(id) && !folder(id).exists() => drop(fs::rename(e.path(), folder(id))),
             Some((id, "new" | "part" | "old")) if is_id(id) => drop(fs::remove_dir_all(e.path())),
             Some((id, "update")) if !is_installed(id) => drop(fs::remove_dir_all(e.path())),
             Some((id, "update")) if new_access(id).is_none() => use_update(id),
             _ => {}
+        }
+    }
+    for e in fs::read_dir(root()).into_iter().flatten().flatten() {
+        let id = e.file_name().to_string_lossy().into_owned();
+        // Added by an earlier version of Lys.
+        if is_id(&id) && !is_prepared(&e.path()) {
+            let _ = prepare(&e.path(), None);
         }
     }
 }
@@ -514,6 +541,16 @@ mod tests {
         assert_eq!(id_in_store(&format!("https://chromewebstore.google.com/detail/{id}")), Some(id));
         assert_eq!(id_in_store(&format!("https://chromewebstore.google.com/reviews/{id}")), None);
         assert_eq!(id_in_store(&format!("https://evil.com/detail/a/{id}")), None);
+    }
+    #[test]
+    fn reads_side_panels() {
+        let id = "abcdefghijklmnopabcdefghijklmnop";
+        let page = format!("chrome-extension://{id}/side.html?tabId=4");
+        assert_eq!(side_page(id, &format!("1{page}")), Some((true, page.as_str())));
+        assert_eq!(side_page(id, &format!("0{page}")), Some((false, page.as_str())));
+        assert_eq!(side_page(id, "1https://a.fr/"), None);
+        assert_eq!(side_page(id, &format!("1chrome-extension://{id}a/side.html")), None);
+        assert_eq!(side_page(id, ""), None);
     }
     #[test]
     fn reads_updates() {

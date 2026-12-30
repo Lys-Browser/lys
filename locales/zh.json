@@ -743,6 +743,7 @@
   "closing_stay": "继续下载",
   "closing_leave": "仍然关闭",
   "extension_private": "请在非隐私窗口中添加扩展程序",
+  "extension_needs_site": "请先打开一个网站：此扩展需要配合标签页中的网页使用",
   "download_held": "已被保护功能拦下",
   "download_held_hint": "仅在信任该网站时保留",
   "download_held_short": "待确认",

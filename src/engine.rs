@@ -592,7 +592,13 @@ impl Page {
     }
 
     /// The window of an extension, which is not a tab. `script` runs before the scripts of its pages.
-    pub fn for_extension(ctl: ICoreWebView2Controller, id: u64, extension: &str, script: &str) -> Result<Self> {
+    pub fn for_extension(
+        ctl: ICoreWebView2Controller,
+        id: u64,
+        extension: &str,
+        script: &str,
+        url: &str,
+    ) -> Result<Self> {
         let web = unsafe { ctl.CoreWebView2()? };
         let p = Page {
             ctl,
@@ -605,10 +611,6 @@ impl Page {
         };
         let (w, mut j, home) = (&p.web, 0i64, format!("chrome-extension://{extension}/"));
         unsafe {
-            w.AddScriptToExecuteOnDocumentCreated(
-                &HSTRING::from(script),
-                &AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(|_, _| Ok(()))),
-            )?;
             let origin = home.clone();
             w.add_WebMessageReceived(
                 &WebMessageReceivedEventHandler::create(Box::new(move |_, g| {
@@ -649,13 +651,23 @@ impl Page {
                 })),
                 &mut j,
             )?;
-            p.web.Navigate(&HSTRING::from(format!("chrome-extension://{extension}/lys-open.html")))?;
+            // The page waits for the script, or it could load without it.
+            let (page, url) = (w.clone(), HSTRING::from(url));
+            let added =
+                AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(move |_, _| page.Navigate(&url)));
+            w.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(script), &added)?;
         }
+        Ok(p)
+    }
+    /// The side panel of an extension, which stays beside the tabs.
+    pub fn for_side(ctl: ICoreWebView2Controller, id: u64, extension: &str, script: &str, url: &str) -> Result<Self> {
+        let p = Self::for_extension(ctl, id, extension, script, url)?;
+        p.follow_keyboard(id)?;
         Ok(p)
     }
 
     fn connect_events(&self, env: &ICoreWebView2Environment, id: u64, is_internal: bool) -> Result<()> {
-        let (w, c, mut j) = (&self.web, &self.ctl, 0i64);
+        let (w, mut j) = (&self.web, 0i64);
         let guard = &self.guard;
         unsafe {
             w.add_DocumentTitleChanged(
@@ -1056,6 +1068,12 @@ impl Page {
                     &mut j,
                 )?;
             }
+        }
+        self.follow_keyboard(id)
+    }
+    fn follow_keyboard(&self, id: u64) -> Result<()> {
+        let (c, mut j) = (&self.ctl, 0i64);
+        unsafe {
             c.add_GotFocus(
                 &FocusChangedEventHandler::create(Box::new(move |_, _| {
                     post(Event::PageFocused(id));
@@ -1472,6 +1490,17 @@ impl Page {
     pub fn list_extensions(&self, id: u64) {
         if let Ok(p) = self.profile::<ICoreWebView2Profile7>() {
             let _ = list_extensions(&p, id, |_| Ok(false));
+        }
+    }
+    /// Loads an extension again, then posts `renewed` to its window.
+    pub fn renew_extension(&self, panel: u64, extension: &str) {
+        let Ok(p) = self.profile::<ICoreWebView2Profile7>() else { return };
+        let done = ProfileAddBrowserExtensionCompletedHandler::create(Box::new(move |_, _| {
+            post(Event::PanelMessage(panel, "renewed".into()));
+            Ok(())
+        }));
+        unsafe {
+            let _ = p.AddBrowserExtension(&HSTRING::from(extensions::folder(extension).as_os_str()), &done);
         }
     }
     pub fn add_extension(&self, id: u64, folder: &std::path::Path) {
