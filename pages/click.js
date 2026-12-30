@@ -23,9 +23,21 @@
     }
     return '';
   };
-  const tell=e=>{if(e.isTrusted)post('nav-link'+key+target(e,e.type==='keydown').slice(0,8000))};
-  // Some sites change the address of a link while it is pressed.
-  for(const type of ['pointerdown','contextmenu','click','auxclick'])addEventListener(type,tell,true);
-  for(const type of ['click','auxclick'])addEventListener(type,tell);
-  addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')tell(e)},true);
+  // 1 starts a press and 0 goes on with it. A click sends several messages, but its link opens only once.
+  const tell=starts=>e=>{if(e.isTrusted)post('nav-link'+key+starts+target(e,e.type==='keydown').slice(0,8000))};
+  const start=tell(1),follow=tell(0),enter=e=>{if(e.key==='Enter'||e.key===' ')start(e)};
+  const add=addEventListener.bind(window);
+  const listen=()=>{
+    add('pointerdown',start,true);
+    add('keydown',enter,true);
+    // Some sites change the address of a link while it is pressed.
+    add('contextmenu',follow,true);
+    add('click',follow,true);
+    add('auxclick',follow,true);
+    add('click',follow);
+    add('auxclick',follow);
+  };
+  listen();
+  // A page that writes itself again with `document.open()` loses its listeners. Those still there are not added twice.
+  new MutationObserver(listen).observe(document,{childList:true});
 })

@@ -374,10 +374,20 @@ impl Guard {
     /// Reads a message of `click.js`. Returns whether it was about a press, even when it is not believed.
     fn hears_press(&self, message: &str) -> bool {
         let Some(m) = message.strip_prefix("nav-link") else { return false };
-        if let Some(link) = self.key.as_ref().and_then(|k| m.strip_prefix(k.as_str())) {
-            self.press(link);
+        // After the key, 1 starts a press and 0 goes on with it. The link comes next.
+        match self.key.as_ref().and_then(|k| m.strip_prefix(k.as_str())).and_then(|m| m.split_at_checked(1)) {
+            Some(("1", link)) => self.press(link),
+            Some(("0", link)) => self.follow_press(link),
+            _ => {}
         }
         true
+    }
+    /// The link may have changed since the press started. If it has already opened its tab, it does not open another.
+    fn follow_press(&self, link: &str) {
+        let goes_on = self.pressed.borrow().as_ref().is_some_and(|p| p.1.elapsed() < PRESS);
+        let opened = goes_on && self.opened.get();
+        self.press(link);
+        self.opened.set(opened);
     }
     fn press(&self, link: &str) {
         *self.pressed.borrow_mut() = Some((link.into(), Instant::now()));
@@ -1899,7 +1909,10 @@ mod tests {
             assert!(guard.pressed().is_empty() && !guard.takes_press(LINK), "{forged}");
         }
         assert!(!guard.hears_press("nav-login"));
-        assert!(guard.hears_press(&format!("nav-link{key}{LINK}")));
+        guard.hears_press(&format!("nav-link{key}"));
+        guard.hears_press(&format!("nav-link{key}{LINK}"));
+        assert!(guard.pressed().is_empty());
+        assert!(guard.hears_press(&format!("nav-link{key}1{LINK}")));
         assert_eq!(guard.pressed(), LINK);
         // A forged message does not replace the real press either.
         guard.hears_press("nav-linkhttps://ad.example/");
@@ -1907,8 +1920,29 @@ mod tests {
         assert!(guard.takes_press(LINK) && !guard.takes_press(LINK));
         // Without a key, nothing is believed.
         let none = Guard::default();
-        none.hears_press(&format!("nav-link{LINK}"));
+        none.hears_press(&format!("nav-link1{LINK}"));
         assert!(!none.takes_press(LINK));
+    }
+    #[test]
+    fn opens_a_link_once_for_each_press() {
+        let guard = Guard::with_key();
+        let key = guard.key.clone().unwrap();
+        let hears = |starts: u8, link: &str| guard.hears_press(&format!("nav-link{key}{starts}{link}"));
+        hears(1, LINK);
+        hears(0, LINK);
+        assert!(guard.takes_press(LINK));
+        // The end of the same click, even if the site has changed the link.
+        hears(0, LINK);
+        assert!(!guard.takes_press(LINK));
+        hears(0, "https://ad.example/");
+        assert!(!guard.takes_press("https://ad.example/"));
+        // A new press on the same link.
+        hears(1, LINK);
+        assert!(guard.takes_press(LINK));
+        // A click that nothing announced, long after the last press.
+        guard.pressed.borrow_mut().as_mut().unwrap().1 -= PRESS;
+        hears(0, LINK);
+        assert!(guard.takes_press(LINK));
     }
     #[test]
     fn forgets_a_press_after_a_while() {
