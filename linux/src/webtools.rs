@@ -2,6 +2,7 @@
 use crate::{
     app::{Event, post},
     engine::{Chromium, Page, SAVING},
+    store,
     x11::{self, Handle},
 };
 use cef::*;
@@ -37,6 +38,18 @@ pub struct PageMenu {
     pub callback: Option<RunContextMenuCallback>,
 }
 impl PageMenu {
+    /// The address that a command opens in a tab, which is not always the link.
+    pub fn opens(&self, command: i32) -> String {
+        let text = self.selection.trim();
+        match command {
+            // A picture, then a video or a sound.
+            50123 | 50125 | 50136 => self.source.clone(),
+            // The selected text, when it is an address.
+            50190 if store::is_web(text) => text.into(),
+            50190 => format!("https://{text}"),
+            _ => self.link.clone(),
+        }
+    }
     /// Lets the engine run one of its own commands.
     pub fn choose(mut self, command: i32) {
         // Those that save something, which ask for the place themselves.
@@ -99,6 +112,11 @@ impl Page {
     /// Runs a script that the engine does not take for a click, unlike `run_script`.
     pub fn run_quietly(&self, js: &str) {
         self.devtools("Runtime.evaluate", json!({ "expression": js }), |_| ());
+    }
+    /// Like `ask`, for what Lys does by itself. After a script that the engine takes for a click, a page can open tabs.
+    pub fn ask_quietly(&self, js: &str, done: impl FnOnce(Value) + 'static) {
+        let v = json!({ "expression": js, "returnByValue": true });
+        self.devtools("Runtime.evaluate", v, |r| done(r.map_or(Value::Null, |r| r["result"]["value"].clone())));
     }
     /// Runs a script as if the user had just clicked in the page, which some features ask for.
     pub fn run_as_click(&self, js: &str, done: impl FnOnce(Value) + 'static) {
@@ -203,5 +221,23 @@ mod tests {
     fn labels_lose_their_keys() {
         let labels = ["Cop&y", "\u{30b3}\u{30d4}\u{30fc}(&C)", "Save && close", "Print"].map(plain_label);
         assert_eq!(labels, ["Copy", "\u{30b3}\u{30d4}\u{30fc}", "Save & close", "Print"]);
+    }
+    #[test]
+    fn the_menu_knows_what_it_opens() {
+        let mut m = PageMenu {
+            lines: vec![],
+            link: "https://a.fr/".into(),
+            link_text: String::new(),
+            source: "https://img.example/a.png".into(),
+            selection: " b.example/x ".into(),
+            is_editable: false,
+            is_video: false,
+            is_misspelled: false,
+            at: (0, 0),
+            callback: None,
+        };
+        assert_eq!([50100, 50123, 50190].map(|c| m.opens(c)), [&m.link, &m.source, "https://b.example/x"]);
+        m.selection = "http://b.example/".into();
+        assert_eq!(m.opens(50190), "http://b.example/");
     }
 }

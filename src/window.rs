@@ -113,7 +113,7 @@ thread_local! {
 }
 /// Hidden window that receives what does not belong to a visible one.
 static HUB: AtomicIsize = AtomicIsize::new(0);
-static FILTERS: Mutex<Option<Vec<u8>>> = Mutex::new(None);
+static FILTERS: Mutex<Option<blocker::Rules>> = Mutex::new(None);
 /// Results of work done on other threads.
 static DONE: Mutex<Vec<Done>> = Mutex::new(vec![]);
 enum Done {
@@ -1220,7 +1220,10 @@ unsafe extern "system" fn hub_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
             WM_FILTERS => {
                 let o = FILTERS.lock().ok().and_then(|mut f| f.take());
                 if let Some(o) = o {
-                    BLOCKER.with(|b| b.borrow_mut().load(&o));
+                    BLOCKER.with_borrow_mut(|b| {
+                        b.load(&o.all);
+                        b.load_popups(&o.popups);
+                    });
                     engine::forget_scripts();
                 }
                 return handled;

@@ -26,6 +26,9 @@ pub struct Blocker {
     own: Option<Engine>,
     /// What the user hid, by host.
     hidden: BTreeMap<String, Vec<String>>,
+    /// The rules of the lists about pop-ups, which the engine only knows without that word.
+    popups: Option<Engine>,
+    own_popups: Option<Engine>,
     pub enabled: bool,
     pub allowed_sites: Vec<String>,
     pub checked: u64,
@@ -35,6 +38,8 @@ pub struct Blocker {
     /// What each site needs, until something changes.
     looks: HashMap<String, Arc<Look>>,
     last_look: u32,
+    stops_popups: bool,
+    popup_sites: Vec<String>,
 }
 pub static BLOCKER: LazyLock<Shared<Blocker>> = LazyLock::new(Shared::default);
 
@@ -59,11 +64,39 @@ pub enum Verdict {
 /// and the user can then never reach the site.
 const NEVER_BLOCKED: &[&str] = &["consent.google.com", "consent.youtube.com"];
 
+/// Sites that others open in a window of their own to sign in, pay or share.
+const HELPFUL_POPUPS: &[&str] = &[
+    "accounts.google.com",
+    "pay.google.com",
+    "appleid.apple.com",
+    "login.microsoftonline.com",
+    "login.live.com",
+    "github.com",
+    "gitlab.com",
+    "discord.com",
+    "facebook.com",
+    "twitter.com",
+    "x.com",
+    "linkedin.com",
+    "reddit.com",
+    "pinterest.com",
+    "t.me",
+    "wa.me",
+    "api.whatsapp.com",
+    "steamcommunity.com",
+    "id.twitch.tv",
+    "paypal.com",
+    "checkout.stripe.com",
+];
+
 impl Blocker {
     pub fn follow(&mut self, s: &Settings) {
         self.enabled = s.blocker;
         self.allowed_sites = s.allowed_sites.clone();
         self.hidden = s.hidden.clone();
+        self.stops_popups = s.block_popups;
+        self.popup_sites = s.popup_sites.clone();
+        self.own_popups = popup_engine(&[(s.own_rules.clone(), true)]);
         self.own = (!s.own_rules.trim().is_empty()).then(|| {
             let mut set = FilterSet::new(false);
             set.add_filter_list(s.own_rules.clone(), trusted());
@@ -98,6 +131,32 @@ impl Blocker {
         let Some(r) = found else { return Verdict::Allowed };
         self.blocked += 1;
         r.redirect.as_deref().and_then(read_data).map_or(Verdict::Blocked, |(kind, v)| Verdict::Replaced(kind, v))
+    }
+    /// Whether a tab that a page wants to open is an advertisement. `from` is the frame that asks, and `link` the
+    /// address under the last press of the user, empty when it was not a link.
+    pub fn stops_popup(&self, url: &str, page: &str, from: &str, link: &str) -> bool {
+        let applies = self.stops_popups && self.applies_to(page) && store::is_web(url);
+        if !applies || self.popup_sites.iter().any(|h| h == store::host(page)) {
+            return false;
+        }
+        let Ok(q) = Request::new(url, page, "other", "GET") else { return false };
+        for e in [&self.own_popups, &self.popups].into_iter().flatten() {
+            // The exceptions count even when no rule would stop it.
+            let r = e.check_network_request_subset(&q, false, true);
+            if r.filter.is_some() && (r.exception.is_none() || r.important) {
+                return true;
+            }
+            if r.exception.is_some() {
+                return false;
+            }
+        }
+        let same_site = |other: &str| Request::new(url, other, "other", "GET").is_ok_and(|q| !q.is_third_party);
+        let host = store::host(url);
+        let helpful = |h: &str| host.strip_suffix(h).is_some_and(|x| x.is_empty() || x.ends_with('.'));
+        !same_site(page)
+            && !(store::is_web(from) && same_site(from))
+            && !(store::is_web(link) && same_site(link))
+            && !HELPFUL_POPUPS.iter().any(|h| helpful(h))
     }
     /// What the pages of this host need, when there is something.
     pub fn look(&mut self, url: &str) -> Option<Arc<Look>> {
@@ -152,6 +211,10 @@ impl Blocker {
         let v = self.engine.as_ref()?.hidden_class_id_selectors(of('.'), of('#'), &look.exceptions);
         let css: String = v.iter().map(|s| format!("{s}{{display:none!important}}\n")).collect();
         (!css.is_empty()).then_some(css)
+    }
+    pub fn load_popups(&mut self, data: &[u8]) {
+        let mut m = Engine::default();
+        self.popups = m.deserialize(data).is_ok().then_some(m);
     }
     pub fn load(&mut self, data: &[u8]) -> bool {
         let mut m = Engine::default();
@@ -379,6 +442,65 @@ fn for_this_engine(list: &str) -> String {
     }
     out
 }
+/// A rule about pop-ups, written for an engine that is only asked about them.
+fn popup_rule(line: &str) -> Option<String> {
+    const KINDS: [&str; 27] = [
+        "popup",
+        "popunder",
+        "document",
+        "doc",
+        "subdocument",
+        "frame",
+        "script",
+        "image",
+        "stylesheet",
+        "css",
+        "object",
+        "xmlhttprequest",
+        "xhr",
+        "websocket",
+        "ping",
+        "beacon",
+        "media",
+        "font",
+        "other",
+        "webrtc",
+        "inline-script",
+        "inline-font",
+        "generichide",
+        "ghide",
+        "elemhide",
+        "ehide",
+        "all",
+    ];
+    if line.starts_with(['!', '[']) || line.contains("##") || line.contains("#@") || line.contains("#?#") {
+        return None;
+    }
+    let (address, options) = line.rsplit_once('$')?;
+    options.split(',').any(|o| o.trim() == "popup").then_some(())?;
+    let left: Vec<_> =
+        options.split(',').map(str::trim).filter(|o| !KINDS.contains(&o.trim_start_matches('~'))).collect();
+    let bare = address.trim_start_matches("@@");
+    let any = bare.is_empty() || bare == "*";
+    match (any, left.is_empty()) {
+        // It would stop everything.
+        (true, true) => None,
+        (true, false) => Some(format!("{}*${}", &address[..address.len() - bare.len()], left.join(","))),
+        (false, true) => Some(address.into()),
+        (false, false) => Some(format!("{address}${}", left.join(","))),
+    }
+}
+/// Lists of rules, with whether they are trusted.
+fn popup_engine(lists: &[(String, bool)]) -> Option<Engine> {
+    let mut set = FilterSet::new(false);
+    let mut found = false;
+    for (list, is_trusted) in lists {
+        let rules: Vec<String> = list.lines().filter_map(popup_rule).collect();
+        found |= !rules.is_empty();
+        set.add_filter_list(rules.join("\n"), if *is_trusted { trusted() } else { Default::default() });
+    }
+    found.then(|| Engine::new_with_filter_set(set))
+}
 /// Whether an answer is a list of rules, and not the page of an error.
 fn is_list(text: &str, needed: bool) -> bool {
     let start = text.trim_start_matches('\u{feff}').trim_start();
@@ -391,9 +513,15 @@ fn is_list(text: &str, needed: bool) -> bool {
 static PREPARING: Mutex<()> = Mutex::new(());
 static WANTED: Mutex<String> = Mutex::new(String::new());
 
+/// The rules of the lists, ready for the engine.
+pub struct Rules {
+    pub all: Vec<u8>,
+    pub popups: Vec<u8>,
+}
+
 /// Runs on its own thread. Hands over the cached rules first, then refreshes them if they are older than 4 days
 /// or if the lists are not the same.
-pub fn prepare(s: &Settings, ready: impl Fn(Vec<u8>) + Send + 'static) {
+pub fn prepare(s: &Settings, ready: impl Fn(Rules) + Send + 'static) {
     let sources = sources(s);
     let key = sources.iter().map(|x| format!("{} {}\n", x.file, x.url)).collect::<String>() + env!("CARGO_PKG_VERSION");
     if let Ok(mut w) = WANTED.lock() {
@@ -408,14 +536,16 @@ pub fn prepare(s: &Settings, ready: impl Fn(Vec<u8>) + Send + 'static) {
         let d = store::profile_dir().join("filters");
         let _ = fs::create_dir_all(&d);
         let (cache, name) = (d.join("rules.bin"), d.join("rules.txt"));
+        let popups = d.join("rules.popups.bin");
         let age = |f: &std::path::Path| {
             fs::metadata(f).and_then(|m| m.modified()).ok().and_then(|t| SystemTime::now().duration_since(t).ok())
         };
         let recent = |f: &std::path::Path| age(f).is_some_and(|a| a < Duration::from_secs(4 * 86400));
-        if let Ok(o) = fs::read(&cache) {
-            let same = fs::read_to_string(&name).is_ok_and(|n| n == key);
+        if let Ok(all) = fs::read(&cache) {
+            // Earlier versions did not keep the rules about pop-ups.
+            let same = popups.is_file() && fs::read_to_string(&name).is_ok_and(|n| n == key);
             let fresh = recent(&cache);
-            ready(o);
+            ready(Rules { all, popups: fs::read(&popups).unwrap_or_default() });
             if same && fresh {
                 return;
             }
@@ -436,21 +566,26 @@ pub fn prepare(s: &Settings, ready: impl Fn(Vec<u8>) + Send + 'static) {
             }
         });
         let mut rules = FilterSet::new(false);
+        let mut lists = vec![];
         for x in &sources {
             match fs::read_to_string(d.join(&x.file)) {
                 Ok(s) => {
-                    rules.add_filter_list(for_this_engine(&s), if x.trusted { trusted() } else { Default::default() });
+                    let s = for_this_engine(&s);
+                    rules.add_filter_list(s.clone(), if x.trusted { trusted() } else { Default::default() });
+                    lists.push((s, x.trusted));
                 }
                 Err(_) if x.needed => return,
                 Err(_) => {}
             }
         }
-        let o = Engine::new_with_filter_set(rules).serialize();
-        store::write("filters/rules.bin", &o);
+        let all = Engine::new_with_filter_set(rules).serialize();
+        let popups = popup_engine(&lists).unwrap_or_default().serialize();
+        store::write("filters/rules.bin", &all);
+        store::write("filters/rules.popups.bin", &popups);
         store::write("filters/rules.txt", key.as_bytes());
         tidy(&sources);
         if is_wanted() {
-            ready(o);
+            ready(Rules { all, popups });
         }
     });
 }
@@ -511,6 +646,53 @@ mod tests {
             look.script.contains(".promo{display:none") && look.script.contains("trustedSetConstant(\"x\", \"1\")")
         );
         assert!(!b.look("https://b.fr/").unwrap().script.contains("promo"));
+    }
+    #[test]
+    fn reads_the_rules_about_popups() {
+        let rule = |s: &str| popup_rule(s).unwrap_or_default();
+        assert_eq!(rule("||ads.example^$popup"), "||ads.example^");
+        assert_eq!(rule("$popup,third-party,domain=a.fr"), "*$third-party,domain=a.fr");
+        assert_eq!(rule("@@||good.example^$popup,document"), "@@||good.example^");
+        assert_eq!(rule("@@$popup,domain=a.fr"), "@@*$domain=a.fr");
+        for other in
+            ["*$popup", "||ads.example^", "||ads.example^$script", "||a.fr^$~popup", "a.fr##.popup", "! $popup"]
+        {
+            assert_eq!(rule(other), "", "{other}");
+        }
+    }
+    #[test]
+    fn stops_the_popups_of_scripts() {
+        let b = blocker("||known-ad.example^$popup\n@@||partner.example^$popup");
+        let stops = |url: &str, link: &str| b.stops_popup(url, "https://www.a.fr/page", "https://www.a.fr/page", link);
+        // A press on a button or on the page itself.
+        assert!(stops("https://ad.example/", ""));
+        assert!(!stops("https://shop.a.fr/", ""));
+        assert!(!stops("about:blank", ""));
+        assert!(!stops("https://partner.example/", ""));
+        assert!(!stops("https://accounts.google.com/o/oauth2", "") && !stops("https://www.paypal.com/pay", ""));
+        assert!(stops("https://notpaypal.com/", "") && stops("https://paypal.com.example/", ""));
+        // A press on a link opens that link, and nothing else.
+        assert!(!stops("https://b.example/x", "https://b.example/x"));
+        assert!(!stops("https://b.example/x?from=a", "https://www.b.example/x"));
+        assert!(stops("https://ad.example/", "https://b.example/x"));
+        assert!(stops("https://known-ad.example/", "https://known-ad.example/"));
+        // A player in the page can open its own site.
+        assert!(!b.stops_popup("https://video.example/1", "https://a.fr/", "https://player.video.example/", ""));
+    }
+    #[test]
+    fn lets_popups_through_where_the_user_wants() {
+        let stops = |change: fn(&mut Settings)| {
+            let mut s = Settings::default();
+            change(&mut s);
+            let mut b = Blocker::default();
+            b.follow(&s);
+            b.stops_popup("https://ad.example/", "https://a.fr/", "https://a.fr/", "")
+        };
+        assert!(stops(|_| {}));
+        assert!(!stops(|s| s.block_popups = false));
+        assert!(!stops(|s| s.blocker = false));
+        assert!(!stops(|s| s.allowed_sites.push("a.fr".into())));
+        assert!(!stops(|s| s.popup_sites.push("a.fr".into())));
     }
     #[test]
     fn names_every_script_once() {
